@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>インシデント対応机上演習</title>
+<meta name="claude:search" content="ランサムウェア被害とクラウド設定不備による情報漏えいが並行して起きるシナリオを題材にしたインシデントハンドリングの机上演習(テーブルトップ演習)ツール。発生から1週間・14のインジェクトごとに選択肢を選び、持ち時間で回答が締め切られ、進行役が告げるインジェクトごとのキーワードを入力すると次のインジェクトが公開される。即効性・社会的評価・コスト・人員リソースの4指標が変化し、最後に総合スコアとランク、判断の振り返りが表示される。紺地に水色とピンクのゲージで描いた、ロールプレイ演習ゲーム風の画面。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;500;700&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a2540;--bg2:#0f3157;--bg3:#163d69;--line:#2a5486;--ink:#fff;--mut:#a9c3df;--sky:#8fd3ff;--pink:#ff5c8a;--ok:#8fd3ff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:300;font-size:clamp(32px,5vw,52px);line-height:1.05;margin:0 0 12px}
+h2{font-size:clamp(22px,3vw,30px);line-height:1.2;margin:0 0 10px;font-weight:700}
+h3{font-size:17px;margin:0 0 8px}
+p{margin:0 0 12px}
+.mut{color:var(--mut)}
+small,.sm{font-size:13px}
+button,input,textarea,select{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:8px 18px;border-radius:10px;border:1px solid var(--line);background:var(--bg3);cursor:pointer}
+button:hover{border-color:var(--sky)}
+button.pri{background:var(--pink);border-color:var(--pink);color:#fff;font-weight:700}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+input[type=text],input[type=number],textarea{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 12px;width:100%}
+textarea{font:13px/1.5 ui-monospace,Menlo,monospace;min-height:280px}
+label{display:block}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.bar{position:sticky;top:0;z-index:5;background:#082036;border-bottom:1px solid var(--line);padding:10px max(5vw,16px)}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+.clock{font:700 clamp(28px,4vw,40px)/1 "Hanken Grotesk",sans-serif;font-variant-numeric:tabular-nums}
+.clock.warn{color:var(--pink)}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;background:var(--bg3);font-size:13px;color:var(--mut)}
+.main{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:24px}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:clamp(16px,2.5vw,28px)}
+.inj-time{color:var(--sky);font-weight:700;font-size:15px}
+.body{font-size:17px;white-space:pre-wrap;margin-bottom:18px}
+.ch{display:grid;gap:10px}
+.opt{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;text-align:left;padding:14px 16px;background:var(--bg);width:100%}
+.opt b.k{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--bg3);font-size:18px}
+.opt.sel{border-color:var(--pink);background:#2a1f45}
+.opt.sel b.k{background:var(--pink)}
+.opt.dim{opacity:.5}
+.dl{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.d{font-size:13px;padding:1px 8px;border-radius:6px;background:var(--bg3)}
+.d.p{color:var(--sky)}.d.n{color:var(--pink)}
+.tag{display:inline-block;padding:2px 10px;border-radius:6px;border:1px solid var(--c);color:var(--c);font-size:13px;font-weight:700;margin-bottom:8px}
+.st{border-top:4px solid var(--c,var(--line))}
+.inc{display:grid;gap:8px;margin:16px 0 0;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+.inc div{background:var(--bg2);border-radius:10px;padding:10px 14px;border-left:4px solid var(--c)}
+.fb{margin-top:16px;padding:14px 16px;border-left:4px solid var(--sky);background:var(--bg);border-radius:0 10px 10px 0}
+.fb.to{border-color:var(--pink)}
+.g{margin-bottom:14px}
+.g .h{display:flex;justify-content:space-between;gap:8px}
+.g .v{font-weight:700;font-variant-numeric:tabular-nums;font-size:20px}
+.track{height:12px;background:var(--bg);border-radius:6px;overflow:hidden;margin-top:4px}
+.fill{height:100%;background:var(--sky);border-radius:6px;transition:width .5s}
+.fill.low{background:var(--pink)}
+@media(prefers-reduced-motion:reduce){.fill{transition:none}}
+.tl{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}
+.st{flex:1 0 150px;text-align:left;padding:10px 12px;border-radius:12px;background:var(--bg2);display:block;min-height:76px}
+.st.cur{border-color:var(--pink);box-shadow:inset 0 0 0 1px var(--pink)}
+.st.lock{opacity:.6;cursor:default}
+.st.view{border-color:var(--sky)}
+.st .n{font-size:13px;color:var(--mut);white-space:nowrap}
+#kwf{position:relative}#kwmsg{position:absolute;top:100%;left:0;margin-top:2px}
+@media(min-width:700px){#kwf{flex-wrap:nowrap}}#kwf button{flex:none;white-space:nowrap}
+.st .t{font-weight:700;font-size:15px;line-height:1.3}
+.sched{display:grid;gap:8px}
+.sched .r{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:12px;align-items:center;background:var(--bg2);border-radius:10px;padding:8px 12px}
+.sched input{text-align:right}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px}
+.chk input{width:22px;height:22px;accent-color:var(--pink)}
+.score{font:300 clamp(72px,14vw,140px)/1 "Hanken Grotesk",sans-serif}
+.rank{display:inline-grid;place-items:center;width:clamp(72px,10vw,110px);aspect-ratio:1;border-radius:50%;background:var(--pink);font:700 clamp(36px,5vw,56px)/1 "Hanken Grotesk",sans-serif}
+.res{display:grid;grid-template-columns:auto minmax(0,1fr);gap:24px 40px;align-items:center}
+@media(max-width:700px){.res{grid-template-columns:minmax(0,1fr)}}
+.log{display:grid;gap:10px}
+.log .it{border-left:4px solid var(--c,var(--line));display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;background:var(--bg2);border-radius:12px;padding:12px 14px}
+.log .it b.k{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--bg3);font-size:18px}
+.log .it.to b.k{background:var(--pink)}
+svg text{fill:var(--mut);font-size:12px}
+.lg{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mut)}
+.lg i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:6px}
+details{margin-top:20px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--sky)}
+.hide{display:none!important}
+.ov{position:fixed;inset:0;background:rgba(4,16,30,.8);display:grid;place-items:center;z-index:9;padding:16px}
+.ov .card{max-width:520px}
+</style>
+</head>
+<body>
+<div id="app"><div class="band"><div class="wrap"><h1>インシデント対応机上演習</h1><p class="mut">読み込み中…</p></div></div></div>
+<div id="ov" class="ov hide"><div class="card"><h2 id="ovT"></h2><p id="ovB"></p><div class="row"><button id="ovNo">キャンセル</button><button id="ovYes" class="pri">実行する</button></div></div></div>
+
+<script>
+{
+/* ===== 指標定義 ===== */
+const K=[
+  ['speed','即効性','初動・封じ込めの速さ','#8fd3ff'],
+  ['rep','社会的評価','顧客・取引先・世間の信頼','#ff5c8a'],
+  ['cost','コスト','予算の余力(高いほど節約)','#ffe08a'],
+  ['staff','人員リソース','要員の余力(高いほど余裕)','#b6f0c2']
+];
+const L='ABCDEFGH';
+
+/* ===== 進行役の設定欄(演習前にこのファイルを編集してください) =====
+   injects[].key     … このインジェクトを公開するキーワード(インジェクトごとに別の語を設定)
+                       1番目のインジェクトは開始と同時に公開されるため不要
+   resultKey         … 最終結果を公開するキーワード
+   incidents         … 並行して扱うインシデントの名前と色。injects[].inc でどれに属するかを指定
+   injects[].minutes … 回答の持ち時間(分)。過ぎると回答は締め切られ「時間切れ」で採点
+   choices[].fx      … 各指標への増減(speed / rep / cost / staff)
+   timeout           … 時間内に選ばなかった場合の増減
+   regen             … 各インジェクトの後に自動で加わる回復量
+   キーワードは全角半角・大文字小文字を区別せずに照合します。
+   ※このファイルのソースを開けばキーワードは読めます。参加者にはファイルを渡さず、
+     画面だけを共有する運用を推奨します。 */
+const DEF={
+  title:'ランサムウェア被害と情報漏えいの並行対応',
+  resultKey:'DEBRIEF',
+  incidents:{
+    R:{name:'インシデントA:ランサムウェア被害',short:'A ランサム',color:'#8fd3ff'},
+    L:{name:'インシデントB:クラウド設定不備による情報漏えい',short:'B 情報漏えい',color:'#ffe08a'},
+    C:{name:'A・B共通:組織全体の判断',short:'A+B 共通',color:'#c9b6ff'}
+  },
+  org:'みなと精機株式会社(架空の中堅製造業、従業員約800名)',
+  intro:'あなたたちは同社のCSIRTです。月曜の朝、社内で異変が起き始めます。演習は発生から1週間の出来事を追います。途中から別のインシデントが並行して発生し、限られた要員と予算をどう配分するかも問われます。各インジェクトの持ち時間内にチームで協議し、対応方針を1つ選んでください。次のインジェクトは、進行役が告げるキーワードを入力すると公開されます。',
+  start:{speed:20,rep:40,cost:100,staff:100},
+  regen:{staff:5},   // インジェクトごとの自然回復(交代・休息)。不要なら {} に
+  weights:{speed:25,rep:30,cost:20,staff:25},
+  ranks:{S:80,A:70,B:60,C:45},   // ランクの下限スコア(シナリオの難しさに合わせて調整)
+  timeout:{fx:{speed:-15,rep:-10,cost:0,staff:-5},text:'時間内に方針を決められず、対応が後手に回りました。意思決定者と判断基準を事前に決めておくことが重要です。'},
+  injects:[
+    {inc:'R',time:'1日目 08:40',title:'異常の検知',minutes:5,
+     body:'経理部から「共有フォルダのファイルが開けない。拡張子が .lockd に変わっている」とヘルプデスクに連絡。\nほぼ同時に、EDRが複数の端末で不審なプロセスによる大量ファイル書き換えを検知しました。',
+     choices:[
+      {text:'感染が疑われる端末とファイルサーバーを即時ネットワークから隔離し、CSIRTを招集する',fx:{speed:15,rep:5,cost:-5,staff:-10},fb:'被害拡大を抑える定石の初動です。隔離時は電源を落とさず、メモリ等の証拠を残すことも意識しましょう。'},
+      {text:'インターネット接続を含め、全社ネットワークを遮断する',fx:{speed:20,rep:-5,cost:-15,staff:-10},fb:'拡散は確実に止まりますが、全業務が停止し損失が大きくなります。範囲を見極めた遮断と比べて検討を。'},
+      {text:'まずはヘルプデスクで個別に状況を確認する',fx:{speed:-15,rep:-5,cost:0,staff:-5},fb:'ランサムウェアは数十分で横展開します。確認を待つ間に被害範囲が広がりました。'},
+      {text:'契約している外部IRベンダーに連絡し、到着まで指示を待つ',fx:{speed:5,rep:5,cost:-15,staff:5},fb:'専門家の支援は有効ですが、到着まで自社で取れる封じ込めを止めるべきではありません。'}
+     ]},
+    {inc:'R',time:'1日目 10:15',key:'FALCON',title:'被害範囲の判明',minutes:6,
+     body:'調査の結果、ファイルサーバー2台と端末約40台が暗号化。バックアップサーバーの一部も暗号化されていました。\nドメイン管理者アカウントで、深夜に見覚えのないログインが記録されています。',
+     choices:[
+      {text:'ログを保全したうえで、特権アカウントのパスワードを全面リセットする(KRBTGTの2回リセットを含む)',fx:{speed:10,rep:5,cost:-10,staff:-15},fb:'AD侵害を前提にした正しい対応です。作業手順と業務影響の調整に人手がかかります。'},
+      {text:'暗号化された端末をすぐに初期化し、業務再開を急ぐ',fx:{speed:15,rep:-10,cost:-5,staff:-10},fb:'証拠が失われ、侵入経路の特定が困難になりました。再感染のリスクも残ります。'},
+      {text:'外部にフォレンジック調査を委託し、証拠保全を最優先する',fx:{speed:-5,rep:10,cost:-20,staff:0},fb:'原因究明と後の説明責任に役立ちますが、費用は大きく、封じ込めは並行して進める必要があります。'},
+      {text:'オフラインバックアップが無事かの確認を最優先する',fx:{speed:5,rep:5,cost:-5,staff:-10},fb:'復旧可能性の把握は重要な判断材料です。ただし特権アカウント侵害への手当ても急ぐ必要があります。'}
+     ]},
+    {inc:'L',time:'1日目 11:30',key:'ORCHID',title:'外部からの通報',minutes:5,
+     body:'セキュリティ研究者を名乗る人物から、問い合わせ窓口にメールが届きました。\n「御社のクラウドストレージ上のフォルダが、誰でも閲覧できる状態です。取引先の設計図面や名簿のようなファイルが含まれています」\nURLが添えられています。CSIRTの主要メンバーはランサムウェア対応にかかりきりです。',
+     choices:[
+      {text:'自社の管理画面から該当フォルダを確認し、アクセスログを保全したうえで公開設定を直ちに停止する',fx:{speed:15,rep:5,cost:0,staff:-10},fb:'公開状態を止めることが最優先です。設定変更の前にアクセスログと共有設定を記録しておくと、後の範囲特定に役立ちます。'},
+      {text:'ランサムウェア対応を優先し、この件は落ち着いてから対応する',fx:{speed:-15,rep:-10,cost:0,staff:5},fb:'公開状態が続くかぎり被害は広がります。並行インシデントでは、規模が小さく見えても止血だけはすぐに行う判断が必要です。'},
+      {text:'詐欺メールの可能性があるため、まず送信者の身元を確認する',fx:{speed:-10,rep:0,cost:0,staff:-5},fb:'リンクを安易に開かない姿勢は正しいものの、自社の管理画面から直接確認すれば、身元確認を待たずに事実を確かめられます。'},
+      {text:'別の対応チームを編成し、ランサムウェア対応とは指揮系統を分けて当たらせる',fx:{speed:10,rep:5,cost:-10,staff:-15},fb:'並行インシデントでは指揮系統を分けるのが有効です。ただし両チームが情報を共有する定例の場を設けないと、判断が食い違います。'}
+     ]},
+    {inc:'R',time:'1日目 13:00',key:'HARBOR',title:'脅迫メッセージ',minutes:5,
+     body:'暗号化された端末に脅迫文が表示されました。\n「72時間以内に暗号資産で身代金を支払わなければ、盗んだデータをリークサイトで公開する」\n経営陣から「払えば済むのか」と問い合わせが来ています。',
+     choices:[
+      {text:'身代金は支払わない方針を経営層で決定し、警察に相談する',fx:{speed:5,rep:15,cost:0,staff:-5},fb:'支払っても復号やデータ削除の保証はなく、再攻撃の標的にもなり得ます。明確な方針は社内の迷いを減らします。'},
+      {text:'交渉業者を通じて、身代金の減額交渉を始める',fx:{speed:-5,rep:-15,cost:-25,staff:-5},fb:'支払いを前提にした交渉は、発覚時の社会的批判や制裁対象への送金リスクを伴います。'},
+      {text:'経営判断を保留し、引き続き情報収集を行う',fx:{speed:-15,rep:-5,cost:0,staff:-5},fb:'期限が迫る中での判断保留は、現場の対応方針を宙に浮かせます。'},
+      {text:'警察・JPCERT/CC等に相談しつつ、支払い可否は法務と協議して決める',fx:{speed:0,rep:10,cost:-5,staff:-10},fb:'外部機関の知見を得ながらの判断は妥当です。協議の期限を決めておきましょう。'}
+     ]},
+    {inc:'L',time:'1日目 16:00',key:'PRISM',title:'公開範囲の判明',minutes:6,
+     body:'設計部の担当者が協力会社とのデータ共有のため、約2年前にフォルダを「リンクを知っている全員が閲覧可」に設定していたことが分かりました。\n中身は取引先A社の製品設計図面と、協力会社の社員約300名の氏名・連絡先の名簿です。アクセスログには、この1か月で海外のIPアドレスからの一括ダウンロードが複数回記録されています。\nランサムウェアの攻撃者と関係があるのかは、まだ分かりません。',
+     choices:[
+      {text:'両インシデントのIoC(IPアドレス、時刻、手口)を突き合わせ、攻撃者の関連を調べる',fx:{speed:5,rep:5,cost:-5,staff:-10},fb:'同じ攻撃者であれば、侵入経路の見立ても報告内容も変わります。関連の有無を早めに見極めることは重要です。'},
+      {text:'設定した担当者への事情聴取と処分の検討を優先する',fx:{speed:-10,rep:-10,cost:0,staff:-5},fb:'責任追及を先にすると関係者が萎縮し、事実が出てこなくなります。まずは事実関係の把握を。'},
+      {text:'全社のクラウドストレージの公開設定を一斉に点検する',fx:{speed:10,rep:10,cost:-10,staff:-15},fb:'同じ設定ミスが他にもある可能性は高く、有効な手です。ただしランサムウェア対応と要員の取り合いになります。'},
+      {text:'ダウンロードされたファイルを特定し、影響を受ける関係者の一覧を作る',fx:{speed:5,rep:10,cost:-5,staff:-10},fb:'報告と通知の前提となる作業です。図面(取引先)と名簿(個人)では、連絡先も報告先も異なることを整理しましょう。'}
+     ]},
+    {inc:'R',time:'2日目 09:00',key:'LANTERN',title:'リークサイトへの掲載',minutes:6,
+     body:'リークサイトに、同社の顧客リスト(約1万2千件)の一部がサンプルとして掲載されました。\n主要取引先2社から「当社の情報は大丈夫か」と問い合わせが入っています。',
+     choices:[
+      {text:'個人情報保護委員会へ速報を提出し、本人への通知・公表の準備を始める',fx:{speed:10,rep:15,cost:-10,staff:-15},fb:'漏えいのおそれがある時点で報告対象です。速報は把握から概ね3〜5日以内が目安です。'},
+      {text:'調査が終わるまで、報告や公表は控える',fx:{speed:-10,rep:-20,cost:0,staff:5},fb:'報告義務の遅延は、法令違反と信頼失墜の両方を招きます。確定前でも速報は可能です。'},
+      {text:'問い合わせのあった主要取引先にだけ個別に説明する',fx:{speed:5,rep:-5,cost:-5,staff:-10},fb:'対象を限った説明は不公平感を生み、後から「隠していた」と受け取られがちです。'},
+      {text:'漏えい範囲の特定を外部に委託し、並行して速報を提出する',fx:{speed:10,rep:10,cost:-20,staff:-5},fb:'正確な範囲特定と期限内の報告を両立できますが、費用がかさみます。'}
+     ]},
+    {inc:'L',time:'2日目 11:00',key:'CEDAR',title:'取引先からの照会',minutes:5,
+     body:'取引先A社の購買部長から電話が入りました。\n「当社の図面が御社から流出したという話が業界内で出回っている。秘密保持契約では、漏えいのおそれを知った時点で速やかに通知する義務があるはずだ」\nA社は売上の約3割を占める主要顧客です。',
+     choices:[
+      {text:'A社に事実関係と現時点の調査状況を説明し、経営層から正式に謝罪する',fx:{speed:10,rep:15,cost:-5,staff:-10},fb:'契約上の通知義務を果たし、誠実な姿勢を示すことが信頼回復の第一歩です。'},
+      {text:'調査が終わるまで「確認中」とだけ回答する',fx:{speed:-5,rep:-15,cost:0,staff:0},fb:'すでに噂が出回る中での「確認中」は、隠していると受け取られます。契約違反を問われるおそれもあります。'},
+      {text:'法務部門と弁護士に契約上の責任範囲を確認してから回答する',fx:{speed:-5,rep:0,cost:-10,staff:-5},fb:'法的な整理は必要ですが、それを理由に初報を遅らせるべきではありません。初報と法的検討は並行して進めます。'},
+      {text:'A社に説明したうえで、図面の悪用監視と被害軽減策を共同で検討するよう提案する',fx:{speed:5,rep:15,cost:-15,staff:-10},fb:'被害を受けた取引先と対策を共有する姿勢は、関係維持に大きく役立ちます。費用負担の範囲は事前に整理を。'}
+     ]},
+    {inc:'R',time:'2日目 15:30',key:'MERIDIAN',title:'報道とSNS',minutes:5,
+     body:'新聞社から取材依頼があり、記者は設計図面の流出との関係も尋ねています。SNSでは社名と「ランサム」の組み合わせが話題になり始めました。\nさらに、従業員の一人が個人アカウントで社内の混乱ぶりを投稿していることが分かりました。',
+     choices:[
+      {text:'公式サイトで第一報を公表し、問い合わせ窓口を設置する',fx:{speed:10,rep:15,cost:-10,staff:-15},fb:'自ら事実を出すことで憶測の拡散を抑えられます。窓口の運営要員を確保しましょう。'},
+      {text:'「調査中のためコメントできない」とだけ回答する',fx:{speed:0,rep:-10,cost:0,staff:0},fb:'情報の空白は憶測で埋められます。分かっている事実と次の発表予定だけでも示す方が有効です。'},
+      {text:'即日、記者会見を開く',fx:{speed:10,rep:5,cost:-15,staff:-20},fb:'迅速さは評価されますが、準備不足の会見は失言リスクが高く、要員も大きく割かれます。'},
+      {text:'従業員向けにSNS利用の注意喚起と想定問答を整え、翌朝に公表する',fx:{speed:-5,rep:5,cost:-5,staff:-10},fb:'足元を固める判断ですが、半日の遅れで外部の憶測が先行しました。'}
+     ]},
+    {inc:'L',time:'3日目 10:00',key:'QUARTZ',title:'個人情報の報告',minutes:6,
+     body:'協力会社の社員約300名分の名簿が、外部から一括ダウンロードされていたことが確認されました。\n協力会社からは「社員にどう説明すればよいのか」と問い合わせが来ています。ランサムウェアの件とあわせて、個人情報保護委員会への報告をどうするか決める必要があります。',
+     choices:[
+      {text:'ランサムウェアとは別の事案として委員会に速報し、協力会社と連携して本人に通知する',fx:{speed:10,rep:15,cost:-10,staff:-10},fb:'不正の目的によるおそれがある漏えいは、人数にかかわらず報告対象になり得ます。事案ごとに整理すると、後の確報も明確になります。'},
+      {text:'1,000人未満なので報告は不要と判断し、協力会社への説明にとどめる',fx:{speed:0,rep:-15,cost:0,staff:5},fb:'1,000人超は報告要件の一つにすぎません。不正な取得が疑われる場合は、人数によらず報告対象になり得ます。'},
+      {text:'ランサムウェアの報告にまとめて記載し、一本化する',fx:{speed:5,rep:-5,cost:0,staff:0},fb:'原因も経路も異なる事案をまとめると、事実関係がぼやけます。関連が確認できないかぎり、分けて整理するのが原則です。'},
+      {text:'報告と通知に加え、クラウド共有ルールの改定と全社研修を計画する',fx:{speed:5,rep:15,cost:-15,staff:-15},fb:'再発防止策まで示すと、報告の説得力と社外の信頼が高まります。要員と費用の手当てが必要です。'}
+     ]},
+    {inc:'C',time:'3日目 18:00',key:'BEACON',title:'要員の限界',minutes:5,
+     body:'発生から3日目の夕方。CSIRTの中核メンバー5名は、ほぼ休みなしで二つのインシデントに対応し続けています。\nリーダーの判断ミスが目立ち始め、1名が体調不良を訴えました。ランサムウェアの支払い期限は明日の13:00です。',
+     choices:[
+      {text:'交代制を導入し、各インシデントの指揮者と代行者を決めて休息を取らせる',fx:{speed:-5,rep:5,cost:-5,staff:20},fb:'長期戦では休息が判断の質を保ちます。引き継ぎメモと代行者の権限をはっきりさせることが鍵です。'},
+      {text:'期限が迫っているため、全員このまま対応を続ける',fx:{speed:5,rep:-5,cost:0,staff:-20},fb:'目先の作業は進みますが、疲労による判断ミスや体調悪化のリスクが急に高まります。'},
+      {text:'外部IRベンダーの常駐支援を追加で契約し、作業の一部を任せる',fx:{speed:5,rep:5,cost:-20,staff:15},fb:'費用はかかりますが、要員の余力を大きく取り戻せます。意思決定の主導権は社内に残しましょう。'},
+      {text:'他部署から応援を集め、情報漏えい側の定型作業(問い合わせ対応・名簿照合)を任せる',fx:{speed:0,rep:0,cost:-5,staff:10},fb:'定型作業の切り出しは有効です。応援者への手順説明と、扱う情報の管理を徹底してください。'}
+     ]},
+    {inc:'R',time:'4日目 13:00',key:'COBALT',title:'支払い期限の到来',minutes:5,
+     body:'身代金の支払い期限を迎えました。攻撃者はリークサイトに追加のデータ(社員の人事評価資料の一部)を公開し、「48時間以内に支払わなければ取引先の情報もすべて公開する」と通告してきました。\n社内では「やはり払うべきではないか」という声が出始めています。',
+     choices:[
+      {text:'支払わない方針を維持し、公開されたデータを確認して、該当する社員に説明する',fx:{speed:5,rep:10,cost:0,staff:-10},fb:'方針を一貫させることが重要です。公開されたデータの当事者である社員へのケアも忘れずに。'},
+      {text:'取引先の情報を守るため、支払いを決断する',fx:{speed:5,rep:-20,cost:-30,staff:-5},fb:'支払ってもデータが消される保証はなく、再び狙われやすくなります。支払い先によっては制裁関連の法令に触れるおそれもあります。'},
+      {text:'攻撃者と連絡を取り、時間稼ぎの交渉をする',fx:{speed:-5,rep:-10,cost:-5,staff:-10},fb:'攻撃者のペースに巻き込まれます。専門家と警察の助言なしに行うべきではありません。'},
+      {text:'公開される前に取引先へ状況を知らせ、備えるべき対策を共有する',fx:{speed:10,rep:10,cost:-5,staff:-10},fb:'公開前に自ら伝えることで、取引先の被害を抑え、信頼を保てます。'}
+     ]},
+    {inc:'R',time:'5日目 10:00',key:'SUMMIT',title:'復旧方針の決定',minutes:6,
+     body:'オフラインバックアップから基幹システムを復旧できる見込みが立ちました。\nただし侵入経路とみられるVPN機器の脆弱性は未対処のままです。工場は生産停止が続き、損失が日々拡大しています。',
+     choices:[
+      {text:'VPN機器のパッチ適用と多要素認証の導入を終えてから、段階的に復旧する',fx:{speed:5,rep:10,cost:-10,staff:-10},fb:'侵入経路を塞いでからの復旧は再感染を防ぐ基本です。'},
+      {text:'生産再開を最優先し、すぐに全面復旧する',fx:{speed:20,rep:-15,cost:10,staff:-5},fb:'短期的な損失は抑えられますが、侵入経路が開いたままで再攻撃の危険が高い判断です。'},
+      {text:'全システムをゼロからクリーンに再構築する',fx:{speed:-15,rep:10,cost:-25,staff:-20},fb:'最も安全ですが、時間・費用・人員の負担が極めて大きくなります。'},
+      {text:'重要系統から優先順位をつけ、監視を強化しながら段階的に復旧する',fx:{speed:10,rep:10,cost:-10,staff:-15},fb:'業務継続と安全性のバランスが取れた判断です。侵入経路の対処も並行して必須です。'}
+     ]},
+    {inc:'L',time:'6日目 10:00',key:'TUNDRA',title:'二次被害の発生',minutes:5,
+     body:'協力会社から連絡がありました。「社員宛てに、御社の名をかたるメールが届いている。『情報漏えいのお詫び』として、補償の手続きと称して口座情報の入力を求める内容だ」\n漏えいした名簿が悪用された可能性があります。',
+     choices:[
+      {text:'公式サイトと協力会社を通じて注意喚起を出し、偽メールの特徴と正規の連絡手段を知らせる',fx:{speed:10,rep:10,cost:-5,staff:-10},fb:'二次被害の防止は、漏えいを起こした側の責任として最優先です。正規の連絡をどの経路で行うかを明示しましょう。'},
+      {text:'自社が送ったメールではないため、対応は協力会社に任せる',fx:{speed:-10,rep:-15,cost:0,staff:5},fb:'偽メールは自社の名をかたっています。放置すれば被害が広がり、信頼も失います。'},
+      {text:'偽メールの送信元と誘導先のサイトを調べ、閉鎖を依頼する',fx:{speed:5,rep:5,cost:-10,staff:-5},fb:'フィッシング対策協議会やJPCERT/CCなどに相談しながら進めます。注意喚起も並行して欠かせません。'},
+      {text:'注意喚起に加え、被害に遭った人のための相談窓口を開設する',fx:{speed:5,rep:15,cost:-15,staff:-15},fb:'被害者の支援まで行う姿勢は信頼回復につながります。窓口の人員と費用を見込んでおきましょう。'}
+     ]},
+    {inc:'C',time:'7日目 16:00',key:'VECTOR',title:'1週間の総括',minutes:6,
+     body:'発生から1週間。基幹システムは段階的に復旧しつつあり、情報漏えいの件も公表と本人への通知を終えました。\n明日の取締役会で、二つのインシデントの経緯と今後の方針を報告します。個人情報保護委員会への確報に向けた準備も始める必要があります。',
+     choices:[
+      {text:'経緯・原因・再発防止策を事案ごとに整理し、外部専門家の検証を加えて報告する',fx:{speed:5,rep:15,cost:-10,staff:-10},fb:'第三者の視点を入れると、報告の信頼性と再発防止の実効性が高まります。'},
+      {text:'業務は再開できたので、インシデント対応は完了として報告する',fx:{speed:5,rep:-15,cost:5,staff:10},fb:'原因究明と再発防止が終わらないうちの「完了」宣言は、同じ被害の再発を招きます。'},
+      {text:'担当者の責任を中心に報告し、関係者の処分を提案する',fx:{speed:0,rep:-10,cost:0,staff:-10},fb:'個人の責任にすると、設定管理や脆弱性管理といった組織の仕組みの問題が見落とされます。'},
+      {text:'対応に関わった全員で振り返り会を開き、手順書・体制・予算の見直し案とあわせて報告する',fx:{speed:5,rep:10,cost:-5,staff:-5},fb:'現場の気づきを集めることが、次のインシデントへの対応力になります。'}
+     ]}
+  ]
+};
+
+/* ===== 状態 ===== */
+const SC=DEF;
+const SK='ir-ttx-v2';
+const fresh=()=>({screen:'setup',team:'',idx:0,ans:[],t0:0,view:null});
+let S;
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp=v=>Math.max(0,Math.min(100,v));
+const save=()=>{try{localStorage.setItem(SK,JSON.stringify(S))}catch(e){}};
+const mmss=ms=>{ms=Math.max(0,ms);const s=Math.ceil(ms/1000);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+const sgn=n=>n>0?'+'+n:String(n);
+const norm=s=>String(s??'').normalize('NFKC').trim().toLowerCase();
+
+/* ===== 計算 ===== */
+const fxOf=(i,a)=>a.c<0?SC.timeout.fx:SC.injects[i].choices[a.c].fx;
+function gaugesAfter(n){
+  const g={...SC.start},h=[{...g}];
+  for(let i=0;i<n;i++){const a=S.ans[i];if(!a)continue;const f=fxOf(i,a),rg=SC.regen||{};for(const[k]of K)g[k]=clamp(g[k]+(f[k]||0)+(rg[k]||0));h.push({...g})}
+  return{g,h};
+}
+function total(g){const w=SC.weights;let sw=0,s=0;for(const[k]of K){s+=g[k]*(w[k]||0);sw+=w[k]||0}return Math.round(s/(sw||1))}
+const RK=SC.ranks||{S:80,A:70,B:60,C:45};
+const rankOf=s=>s>=RK.S?['S','卓越した対応。組織として即応できる体制が整っています。']:s>=RK.A?['A','優れた対応。細部の改善でさらに強くなれます。']:s>=RK.B?['B','標準的な対応。判断基準の明文化が次の一歩です。']:s>=RK.C?['C','課題の残る対応。手順書と役割分担を見直しましょう。']:['D','大きな課題あり。体制づくりから取り組みましょう。'];
+
+/* ===== タイマーと公開 ===== */
+const now=()=>Date.now();
+const elapsed=()=>now()-S.t0;
+const remain=()=>SC.injects[S.idx].minutes*60000-elapsed();
+const isLast=()=>S.idx+1>=SC.injects.length;
+const nextKey=()=>isLast()?SC.resultKey:SC.injects[S.idx+1].key;
+function begin(){S.t0=now();S.view=null}
+function closeCur(){if(!S.ans[S.idx]){S.ans[S.idx]={c:-1,at:elapsed()};save();render()}}
+function advance(){
+  if(!S.ans[S.idx])S.ans[S.idx]={c:-1,at:elapsed()};
+  S.idx++;
+  if(S.idx>=SC.injects.length)S.screen='result';
+  else begin();
+  save();render();
+}
+function choose(i){
+  if(S.ans[S.idx]||remain()<=0)return;
+  S.ans[S.idx]={c:i,at:elapsed()};save();render();
+}
+function tryKey(){
+  const v=$('#kw').value,msg=$('#kwmsg');
+  if(!norm(v)){msg.textContent='キーワードを入力してください';return}
+  if(norm(v)!==norm(nextKey())){msg.textContent='キーワードが違います';$('#kw').select();return}
+  advance();
+}
+
+/* ===== 確認ダイアログ ===== */
+let ovCb=null;
+function ask(t,b,cb){$('#ovT').textContent=t;$('#ovB').textContent=b;ovCb=cb;$('#ov').classList.remove('hide');$('#ovYes').focus()}
+$('#ovNo').onclick=()=>{$('#ov').classList.add('hide');ovCb=null};
+$('#ovYes').onclick=()=>{$('#ov').classList.add('hide');const f=ovCb;ovCb=null;f&&f()};
+
+/* ===== 描画:部品 ===== */
+const gaugeHTML=(g,prev)=>K.map(([k,n,d])=>{
+  const dv=prev?g[k]-prev[k]:0;
+  return `<div class="g"><div class="h"><span><b>${n}</b> <span class="sm mut">${d}</span></span><span class="v">${g[k]}${dv?` <span class="sm" style="color:${dv>0?'var(--sky)':'var(--pink)'}">${sgn(dv)}</span>`:''}</span></div><div class="track"><div class="fill${g[k]<30?' low':''}" style="width:${g[k]}%"></div></div></div>`}).join('');
+const incOf=j=>(SC.incidents||{})[j.inc]||{name:'',short:'',color:'var(--sky)'};
+const tagHTML=j=>{const c=incOf(j);return c.name?`<span class="tag" style="--c:${esc(c.color)}">${esc(c.name)}</span>`:''};
+const fxHTML=f=>`<div class="dl">${K.map(([k,n])=>{const v=f[k]||0;return `<span class="d ${v>0?'p':v<0?'n':''}">${n} ${sgn(v)}</span>`}).join('')}</div>`;
+
+/* ===== 描画:準備画面 ===== */
+function setupHTML(){
+  const sc=SC,tot=sc.injects.reduce((a,b)=>a+(+b.minutes||0),0);
+  return `<div class="band"><div class="wrap">
+  <p class="inj-time">机上演習 · ${esc(sc.title)}</p>
+  <h1>インシデント対応机上演習</h1>
+  <p style="max-width:70ch">${esc(sc.org)}<br>${esc(sc.intro)}</p>
+  <div class="inc">${Object.entries(sc.incidents||{}).map(([k,c])=>`<div style="--c:${esc(c.color)}"><b>${esc(c.name)}</b><br><span class="sm mut">インジェクト ${sc.injects.map((j,i)=>j.inc===k?i+1:0).filter(Boolean).join('・')}</span></div>`).join('')}</div>
+  </div></div>
+  <div class="band" style="background:var(--bg2)"><div class="wrap main">
+   <div>
+    <h2>進め方</h2>
+    <div class="sched">${sc.injects.map((j,i)=>`<div class="r" style="border-left:4px solid ${esc(incOf(j).color)}"><span><span class="sm mut">インジェクト ${i+1} · ${esc(j.time)} · ${esc(incOf(j).short)} · ${i?'キーワードで公開':'開始と同時に公開'}</span><br><b>${esc(j.title)}</b></span><span style="text-align:right">回答 ${esc(j.minutes)}分</span></div>`).join('')}</div>
+    <p class="mut" style="margin-top:12px">持ち時間を過ぎると回答は締め切られ、「時間切れ」として採点されます。回答を送った後、進行役が告げるキーワードを入力すると次のインジェクトが公開されます。回答時間の合計 ${tot}分。</p>
+   </div>
+   <div>
+    <h2>演習の開始</h2>
+    <label for="team" class="sm mut">チーム名</label>
+    <input type="text" id="team" value="${esc(S.team)}" placeholder="例:CSIRT 第1班" style="margin-bottom:12px">
+    <p class="sm mut">指標 ${K.map(([k,n])=>n+' '+sc.start[k]).join('・')} から始まり、0〜100で推移します。${Object.entries(SC.regen||{}).filter(([,v])=>v).map(([k,v])=>`${K.find(x=>x[0]===k)[1]}は交代や休息で毎回 ${v} 回復します。`).join('')}各指標への影響は、方針を選んだ後に表示されます。総合スコアは重み付き平均(${K.map(([k,n])=>n+' '+sc.weights[k]).join('・')})です。</p>
+    <button class="pri" id="go" style="width:100%;margin-top:12px">演習を開始する</button>
+   </div>
+  </div></div>`;
+}
+
+/* ===== 描画:進行画面 ===== */
+function runHTML(){
+  const sc=SC,vi=S.view??S.idx,j=sc.injects[vi],a=S.ans[vi],live=vi===S.idx;
+  const {g,h}=gaugesAfter(S.idx+(S.ans[S.idx]?1:0));
+  const prev=S.ans[S.idx]?h[h.length-2]:null;
+  const closed=!!S.ans[S.idx];
+  const steps=sc.injects.map((x,i)=>{
+    const done=i<S.idx,cur=i===S.idx,an=S.ans[i];
+    const st=done?(an.c<0?'時間切れ':'選択 '+L[an.c]):cur?(an?(an.c<0?'時間切れ':'選択 '+L[an.c])+' · 公開待ち':'対応中'):'キーワードで公開';
+    return `<button class="st${cur?' cur':''}${i>S.idx?' lock':''}${i===vi&&!cur?' view':''}" style="--c:${i>S.idx?'var(--line)':esc(incOf(x).color)}" data-v="${i}" ${i>S.idx?'disabled':''}><span class="n">${i+1} · ${esc(x.time)}</span><br><span class="n" style="color:${i>S.idx?'var(--mut)':esc(incOf(x).color)}">${i>S.idx?'—':esc(incOf(x).short)}</span><br><span class="t">${i>S.idx?'未公開':esc(x.title)}</span><br><span class="sm mut">${st}</span></button>`}).join('');
+  const opts=j.choices.map((c,i)=>`<button class="opt${a&&a.c===i?' sel':''}${a&&a.c!==i?' dim':''}" data-c="${i}" ${a||!live?'disabled':''}><b class="k">${L[i]}</b><span>${esc(c.text)}${a?fxHTML(c.fx):''}</span></button>`).join('');
+  let fb='';
+  if(a){fb=a.c<0?`<div class="fb to"><b>時間切れ</b>${fxHTML(sc.timeout.fx)}<p style="margin:8px 0 0">${esc(sc.timeout.text)}</p></div>`
+    :`<div class="fb"><b>講評</b><p style="margin:6px 0 0">${esc(j.choices[a.c].fb)}</p></div>`}
+  return `<div class="bar"><div class="wrap">
+   <div><span class="pill">${esc(S.team||'チーム未設定')}</span> <span class="pill">${esc(sc.title)}</span><br><span class="sm mut" id="clockL">${closed?'インジェクト '+(S.idx+1)+' は回答を締め切りました':'インジェクト '+(S.idx+1)+' / '+sc.injects.length+' の回答残り時間'}</span></div>
+   <div class="clock${closed?' hide':''}" id="clock">${mmss(remain())}</div>
+   <form class="row" id="kwf" autocomplete="off">
+    <input type="text" id="kw" placeholder="${isLast()?'結果公開のキーワード':'キーワードを入力'}" style="width:min(260px,100%)" aria-label="進行役から伝えられたキーワード">
+    <button class="pri" type="submit">${isLast()?'結果を公開':'公開する'}</button>
+    <button type="button" id="quit">中止</button>
+    <span id="kwmsg" class="sm" role="status" style="color:var(--pink)"></span>
+   </form></div></div>
+  <div class="band"><div class="wrap">
+   <div class="tl" style="margin-bottom:20px">${steps}</div>
+   <div class="main">
+    <div class="card">
+     ${tagHTML(j)}
+     <p class="inj-time">インジェクト ${vi+1} · ${esc(j.time)}${live?'':' · 振り返り表示中'}</p>
+     <h2>${esc(j.title)}</h2>
+     <div class="body">${esc(j.body)}</div>
+     <h3>対応方針を選んでください</h3>
+     <div class="ch">${opts}</div>
+     ${fb}
+     ${live&&a?`<p class="mut" style="margin-top:14px">回答を締め切りました。進行役が${isLast()?'結果公開':'次のインジェクト'}のキーワードを告げるまでお待ちください。</p>`:''}
+     ${live?'':`<button id="back" style="margin-top:16px">現在のインジェクトに戻る</button>`}
+    </div>
+    <div class="card">
+     <h2>組織の状態</h2>
+     ${gaugeHTML(g,prev)}
+     <p class="sm mut" style="margin:0">現時点の総合スコア <b style="color:var(--ink);font-size:20px">${total(g)}</b></p>
+    </div>
+   </div>
+  </div></div>`;
+}
+
+/* ===== 描画:結果画面 ===== */
+function resultHTML(){
+  const sc=SC,{g}=gaugesAfter(S.ans.length),sc0=total(g),[r,rm]=rankOf(sc0);
+  const items=sc.injects.map((j,i)=>{const a=S.ans[i]||{c:-1};const c=a.c<0?null:j.choices[a.c];
+    return `<div class="it${c?'':' to'}" style="--c:${esc(incOf(j).color)}"><b class="k">${c?L[a.c]:'—'}</b><div><span class="sm mut">${i+1} · ${esc(j.time)} · <span style="color:${esc(incOf(j).color)}">${esc(incOf(j).short)}</span> · ${esc(j.title)}</span><br><b>${c?esc(c.text):'時間切れ(方針未決定)'}</b>${fxHTML(c?c.fx:sc.timeout.fx)}<p class="sm mut" style="margin:6px 0 0">${esc(c?c.fb:sc.timeout.text)}</p></div></div>`}).join('');
+  return `<div class="band"><div class="wrap">
+   <p class="inj-time">${esc(S.team||'チーム未設定')} · ${esc(sc.title)} · 演習結果</p>
+   <div class="res">
+    <div class="row" style="gap:24px"><div class="score">${sc0}</div><div class="rank">${r}</div></div>
+    <div><h2>${esc(rm)}</h2>${gaugeHTML(g)}</div>
+   </div></div></div>
+  <div class="band" style="background:var(--bg2)"><div class="wrap">
+   <h2>指標の推移</h2>
+   <div class="lg">${K.map(([k,n,,c])=>`<span><i style="background:${c}"></i>${n}</span>`).join('')}</div>
+   <svg id="chart" width="100%" height="260" role="img" aria-label="各指標のインジェクトごとの推移"></svg>
+  </div></div>
+  <div class="band"><div class="wrap">
+   <h2>判断の振り返り</h2>
+   <div class="log">${items}</div>
+   <div class="row" style="margin-top:20px"><button id="copy">結果をコピー</button><button class="pri" id="again">もう一度演習する</button><span id="cmsg" class="sm mut"></span></div>
+  </div></div>`;
+}
+
+function drawChart(){
+  const svg=$('#chart');if(!svg)return;
+  const W=svg.clientWidth||600,H=260,p={l:34,r:12,t:12,b:30};
+  const h=gaugesAfter(S.ans.length).h,n=h.length-1||1;
+  const x=i=>p.l+(W-p.l-p.r)*i/n,y=v=>p.t+(H-p.t-p.b)*(1-v/100);
+  let s='';
+  for(const v of[0,25,50,75,100])s+=`<line x1="${p.l}" x2="${W-p.r}" y1="${y(v)}" y2="${y(v)}" stroke="#2a5486" stroke-width="1"/><text x="${p.l-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+  h.forEach((_,i)=>{s+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle">${i?i:'開始'}</text>`});
+  for(const[k,,,c]of K){s+=`<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${h.map((g,i)=>x(i)+','+y(g[k])).join(' ')}"/>`+h.map((g,i)=>`<circle cx="${x(i)}" cy="${y(g[k])}" r="3.5" fill="${c}"/>`).join('')}
+  svg.innerHTML=s;
+}
+const chartRO=new ResizeObserver(drawChart);
+
+/* ===== 描画とイベント ===== */
+function render(){
+  const app=$('#app');
+  app.innerHTML=S.screen==='setup'?setupHTML():S.screen==='run'?runHTML():resultHTML();
+  if(S.screen==='setup')bindSetup();
+  if(S.screen==='run')bindRun();
+  if(S.screen==='result'){bindResult();chartRO.disconnect();chartRO.observe($('#chart'));drawChart()}
+}
+function bindSetup(){
+  $('#team').oninput=e=>{S.team=e.target.value;save()};
+  $('#go').onclick=()=>{S.screen='run';S.idx=0;S.ans=[];begin();save();render()};
+}
+function bindRun(){
+  document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>choose(+b.dataset.c));
+  document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{const v=+b.dataset.v;S.view=v===S.idx?null:v;render()});
+  const bk=$('#back');if(bk)bk.onclick=()=>{S.view=null;render()};
+  $('#kwf').onsubmit=e=>{e.preventDefault();tryKey()};
+  $('#quit').onclick=()=>ask('演習を中止しますか','進行状況は破棄され、最初の画面に戻ります。',()=>{S.screen='setup';S.ans=[];S.idx=0;save();render()});
+}
+function bindResult(){
+  $('#again').onclick=()=>{S.screen='setup';S.ans=[];S.idx=0;S.view=null;save();render()};
+  $('#copy').onclick=async()=>{
+    const sc=SC,{g}=gaugesAfter(S.ans.length),t=total(g);
+    const txt=[`【${sc.title}】演習結果 ${S.team||''}`,`総合スコア ${t}(ランク ${rankOf(t)[0]})`,K.map(([k,n])=>`${n} ${g[k]}`).join(' / '),'',
+      ...sc.injects.map((j,i)=>{const a=S.ans[i]||{c:-1};return `${i+1}. [${incOf(j).short}] ${j.title}:${a.c<0?'時間切れ':L[a.c]+' '+j.choices[a.c].text}`})].join('\n');
+    try{await navigator.clipboard.writeText(txt);$('#cmsg').textContent='コピーしました'}catch(e){$('#cmsg').textContent='コピーできませんでした'}
+  };
+}
+
+/* ===== ティック:持ち時間が切れたら回答を締め切る ===== */
+setInterval(()=>{
+  if(S.screen!=='run'||S.ans[S.idx])return;
+  const r=remain();
+  if(r<=0){closeCur();return}
+  const c=$('#clock');if(c){c.textContent=mmss(r);c.classList.toggle('warn',r<60000)}
+},250);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#ovNo').click()});
+
+/* ===== 起動 ===== */
+function start(d){
+  S=d&&d.screen?d:null;
+  if(!S){try{S=JSON.parse(localStorage.getItem(SK))}catch(e){}}
+  if(!S||!S.screen||(S.screen==='run'&&!SC.injects[S.idx]))S=fresh();
+  window.claude?.hot?.snapshot?.(()=>S);
+  render();
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
