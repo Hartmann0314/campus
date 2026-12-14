@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>インシデント対応机上演習</title>
-<meta name="claude:search" content="ランサムウェア被害とクラウド設定不備による情報漏えいが並行して起きるシナリオを題材にしたインシデントハンドリングの机上演習(テーブルトップ演習)ツール。発生から1週間・14のインジェクトごとに選択肢を選び、持ち時間で回答が締め切られ、進行役が告げるインジェクトごとのキーワードを入力すると次のインジェクトが公開される。即効性・社会的評価・コスト・人員リソースの4指標が変化し、最後に総合スコアとランク、判断の振り返りが表示される。演習前には、発生当日の朝を描くアニメーションのプロローグ(ドラマ仕立ての導入映像)を字幕・効果音付きで再生できる。紺地に水色とピンクのゲージで描いた、ロールプレイ演習ゲーム風の画面。">
+<meta name="claude:search" content="ランサムウェア被害とクラウド設定不備による情報漏えいが並行して起きるシナリオを題材にしたインシデントハンドリングの机上演習(テーブルトップ演習)ツール。発生から1週間・14のインジェクトごとに選択肢を選び、持ち時間で回答が締め切られ、進行役が告げるインジェクトごとのキーワードを入力すると次のインジェクトが公開される。即効性・社会的評価・コスト・人員リソースの4指標が変化し、最後に総合スコアとランク、判断の振り返りが表示される。演習前のプロローグと、各インジェクトの状況を描くドラマ仕立てのアニメーション映像を、字幕・効果音付きで再生できる。紺地に水色とピンクのゲージで描いた、ロールプレイ演習ゲーム風の画面。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;500;700&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -152,6 +152,8 @@ const L='ABCDEFGH';
    choices[].fx      … 各指標への増減(speed / rep / cost / staff)
    timeout           … 時間内に選ばなかった場合の増減
    regen             … 各インジェクトの後に自動で加わる回復量
+   injects[].video   … そのインジェクトの映像(場面の並び)。最後に持ち時間のカードが自動で付く
+   prologue          … 演習前に流すプロローグ映像
    キーワードは全角半角・大文字小文字を区別せずに照合します。
    ※このファイルのソースを開けばキーワードは読めます。参加者にはファイルを渡さず、
      画面だけを共有する運用を推奨します。 */
@@ -168,7 +170,8 @@ const DEF={
   start:{speed:20,rep:40,cost:100,staff:100},
   regen:{staff:5},   // インジェクトごとの自然回復(交代・休息)。不要なら {} に
   weights:{speed:25,rep:30,cost:20,staff:25},
-  ranks:{S:80,A:70,B:60,C:45},   // ランクの下限スコア(シナリオの難しさに合わせて調整)
+  ranks:{S:80,A:70,B:60,C:45},
+  autoVideo:true,   // インジェクト公開時に映像を自動再生(持ち時間は映像を閉じてから始まる)   // ランクの下限スコア(シナリオの難しさに合わせて調整)
   timeout:{fx:{speed:-15,rep:-10,cost:0,staff:-5},text:'時間内に方針を決められず、対応が後手に回りました。意思決定者と判断基準を事前に決めておくことが重要です。'},
   /* プロローグ(演習前の状況説明ドラマ)。id は場面の絵柄、dur は秒数、lines は [開始秒, 話者, 台詞]。
      話者を空にするとナレーションになります。台詞と時刻は自由に書き換えられます */
@@ -183,6 +186,10 @@ const DEF={
   ],
   injects:[
     {inc:'R',time:'1日目 08:40',title:'異常の検知',minutes:5,
+     video:[
+      {id:'meet',dur:12,clock:'1日目 08:52 第2会議室',lines:[[0.5,'CSIRT リーダー','わかっていることを書き出そう。'],[7.6,'CSIRT リーダー','被害はまだ広がっている。最初に何を止める?']],
+       data:{board:'状況整理 08:52',items:[[1.2,'経理部:共有フォルダのファイルが「.lockd」に'],[2.9,'EDR:41台でファイルの大量書き換えを検知'],[4.6,'ファイルサーバー:影響の可能性'],[6.3,'侵入経路・攻撃者:不明','#c53030']]}}
+     ],
      body:'経理部から「共有フォルダのファイルが開けない。拡張子が .lockd に変わっている」とヘルプデスクに連絡。\nほぼ同時に、EDRが複数の端末で不審なプロセスによる大量ファイル書き換えを検知しました。',
      choices:[
       {text:'感染が疑われる端末とファイルサーバーを即時ネットワークから隔離し、CSIRTを招集する',fx:{speed:15,rep:5,cost:-5,staff:-10},fb:'被害拡大を抑える定石の初動です。隔離時は電源を落とさず、メモリ等の証拠を残すことも意識しましょう。'},
@@ -191,6 +198,12 @@ const DEF={
       {text:'契約している外部IRベンダーに連絡し、到着まで指示を待つ',fx:{speed:5,rep:5,cost:-15,staff:5},fb:'専門家の支援は有効ですが、到着まで自社で取れる封じ込めを止めるべきではありません。'}
      ]},
     {inc:'R',time:'1日目 10:15',key:'FALCON',title:'被害範囲の判明',minutes:6,
+     video:[
+      {id:'console',dur:11,clock:'1日目 10:05 認証ログ',lines:[[0.6,'','深夜3時、ドメイン管理者のアカウントが動いていた。'],[6.4,'情報システム部 担当','このアカウント、今は誰も使っていないはずです。']],
+       data:{title:'ドメインコントローラー',sub:'認証ログ',kicker:'特権アカウントの利用',unit:'件',metric:'深夜の不審な操作',max:5,rate:0.9,badge:'要確認',cols:'100px 150px 1fr 70px',rows:[['03:12','admin-sv01','PC-ACC-012 からドメイン管理者でログイン','不審'],['03:14','admin-sv01','ファイルサーバー FS-01 に接続','不審'],['03:20','admin-sv01','バックアップサーバー BK-01 に接続','不審'],['03:41','admin-sv01','グループポリシーを変更','不審'],['04:02','admin-sv01','ファイルサーバー FS-02 に接続','不審']]}},
+      {id:'meet',dur:11,clock:'1日目 10:15 第2会議室',lines:[[0.8,'CSIRT リーダー','バックアップまでやられているのか……'],[6.4,'','被害の全体像が、少しずつ見えてきた。']],
+       data:{board:'被害状況 10:15',items:[[1.2,'ファイルサーバー 2台:暗号化'],[2.6,'端末 約40台:暗号化'],[4,'バックアップサーバー:一部暗号化','#c53030'],[5.4,'ドメイン管理者:深夜に不審なログイン','#c53030']]}}
+     ],
      body:'調査の結果、ファイルサーバー2台と端末約40台が暗号化。バックアップサーバーの一部も暗号化されていました。\nドメイン管理者アカウントで、深夜に見覚えのないログインが記録されています。',
      choices:[
       {text:'ログを保全したうえで、特権アカウントのパスワードを全面リセットする(KRBTGTの2回リセットを含む)',fx:{speed:10,rep:5,cost:-10,staff:-15},fb:'AD侵害を前提にした正しい対応です。作業手順と業務影響の調整に人手がかかります。'},
@@ -199,6 +212,13 @@ const DEF={
       {text:'オフラインバックアップが無事かの確認を最優先する',fx:{speed:5,rep:5,cost:-5,staff:-10},fb:'復旧可能性の把握は重要な判断材料です。ただし特権アカウント侵害への手当ても急ぐ必要があります。'}
      ]},
     {inc:'L',time:'1日目 11:30',key:'ORCHID',title:'外部からの通報',minutes:5,
+     video:[
+      {id:'mailopen',dur:14,clock:'1日目 11:30 お客様相談窓口',lines:[[0.6,'','朝届いたメールが、昼前になってようやく開かれた。'],[9.6,'お客様相談窓口 担当','これ、うちのことですよね? どこに回せば……']],
+       data:{box:'受信トレイ — お客様相談窓口',subject:'御社のクラウドストレージについて',from:'security-research@example.net',to:'お客様相談窓口',time:'1日目 08:46',cps:34,
+        body:'みなと精機株式会社 ご担当者様\n\nセキュリティの調査をしている者です。\n御社のものと思われるクラウドストレージのフォルダが、\nリンクを知っていれば誰でも閲覧できる状態になっています。\n取引先の設計図面や、名簿のようなファイルが含まれています。\n\n至急ご確認ください。\nhttps://storage.example.com/s/xxxxxxxx'}},
+      {id:'chat',dur:9,clock:'1日目 11:34 社内チャット',lines:[[6,'','二つ目のインシデントが、静かに始まっていた。']],
+       data:{msgs:[[1,'窓','お客様相談窓口 担当','#2f855a','社外の方から、当社のクラウドストレージが公開状態だという連絡が来ています。','11:31'],[3.6,'リ','CSIRT リーダー','#ff5c8a','今はランサムウェア対応で手一杯だ……確認できる人はいるか?','11:33']]}}
+     ],
      body:'セキュリティ研究者を名乗る人物から、問い合わせ窓口にメールが届きました。\n「御社のクラウドストレージ上のフォルダが、誰でも閲覧できる状態です。取引先の設計図面や名簿のようなファイルが含まれています」\nURLが添えられています。CSIRTの主要メンバーはランサムウェア対応にかかりきりです。',
      choices:[
       {text:'自社の管理画面から該当フォルダを確認し、アクセスログを保全したうえで公開設定を直ちに停止する',fx:{speed:15,rep:5,cost:0,staff:-10},fb:'公開状態を止めることが最優先です。設定変更の前にアクセスログと共有設定を記録しておくと、後の範囲特定に役立ちます。'},
@@ -207,6 +227,12 @@ const DEF={
       {text:'別の対応チームを編成し、ランサムウェア対応とは指揮系統を分けて当たらせる',fx:{speed:10,rep:5,cost:-10,staff:-15},fb:'並行インシデントでは指揮系統を分けるのが有効です。ただし両チームが情報を共有する定例の場を設けないと、判断が食い違います。'}
      ]},
     {inc:'R',time:'1日目 13:00',key:'HARBOR',title:'脅迫メッセージ',minutes:5,
+     video:[
+      {id:'note',dur:13,clock:'1日目 13:00',lines:[[0.6,'','13時。暗号化された端末に、脅迫文が表示された。'],[9,'','期限は72時間。']],
+       data:{title:'YOUR FILES HAVE BEEN ENCRYPTED',timer:259200,cps:24,body:'みなと精機の皆様へ\n\nあなたの会社のファイルはすべて暗号化した。\n機密データも、すでに我々の手元にある。\n\n72時間以内に連絡し、支払いを行え。\n支払いがなければ、データをすべて公開する。\n\n— LOCKD'}},
+      {id:'chat',dur:10,clock:'1日目 13:10 経営会議',lines:[[8,'','経営陣が、CSIRTの答えを待っている。']],
+       data:{channel:'経営会議',channels:['全社連絡','経営会議','csirt-緊急'],msgs:[[1,'社','社長','#805ad5','払えば元に戻るのか? 工場はいつ動かせる?','13:08'],[3.6,'総','総務部長','#805ad5','取引先からも問い合わせが来始めています。','13:10'],[6,'リ','CSIRT リーダー','#ff5c8a','支払いの是非は、方針を決めてからお答えします。','13:12']]}}
+     ],
      body:'暗号化された端末に脅迫文が表示されました。\n「72時間以内に暗号資産で身代金を支払わなければ、盗んだデータをリークサイトで公開する」\n経営陣から「払えば済むのか」と問い合わせが来ています。',
      choices:[
       {text:'身代金は支払わない方針を経営層で決定し、警察に相談する',fx:{speed:5,rep:15,cost:0,staff:-5},fb:'支払っても復号やデータ削除の保証はなく、再攻撃の標的にもなり得ます。明確な方針は社内の迷いを減らします。'},
@@ -215,6 +241,12 @@ const DEF={
       {text:'警察・JPCERT/CC等に相談しつつ、支払い可否は法務と協議して決める',fx:{speed:0,rep:10,cost:-5,staff:-10},fb:'外部機関の知見を得ながらの判断は妥当です。協議の期限を決めておきましょう。'}
      ]},
     {inc:'L',time:'1日目 16:00',key:'PRISM',title:'公開範囲の判明',minutes:6,
+     video:[
+      {id:'console',dur:12,clock:'1日目 15:40 アクセスログ',lines:[[0.6,'','公開設定は約2年前のまま。アクセスログを遡ると……'],[7,'情報システム部 担当','海外のIPから、何度も丸ごと持っていかれています。']],
+       data:{title:'クラウドストレージ',sub:'設計部_協力会社共有 / アクセスログ',kicker:'外部からのアクセス',unit:'回',metric:'一括ダウンロード(直近1か月)',max:6,rate:0.75,badge:'外部',cols:'130px 170px 1fr 60px',rows:[['11/16 02:14','203.0.113.25','フォルダ全体をダウンロード 1.2GB','外部'],['11/22 03:40','198.51.100.7','フォルダ全体をダウンロード 1.2GB','外部'],['11/29 01:05','203.0.113.25','名簿_協力会社.xlsx','外部'],['12/03 04:22','192.0.2.144','フォルダ全体をダウンロード 1.3GB','外部'],['12/08 02:51','198.51.100.7','図面_A社_新製品.zip','外部'],['12/12 03:09','203.0.113.25','フォルダ全体をダウンロード 1.3GB','外部']]}},
+      {id:'meet',dur:11,clock:'1日目 16:00 第3会議室',lines:[[0.8,'設計部 担当','協力会社に渡すために、共有設定を変えたんです……'],[7.4,'','ランサムウェアと、つながっているのか。']],
+       data:{board:'漏えいの範囲 16:00',items:[[1.2,'取引先A社:製品設計図面'],[2.6,'協力会社:社員 約300名の氏名・連絡先'],[4,'公開設定「リンクを知っている全員」:約2年間'],[5.4,'ランサムウェアとの関係:不明','#c53030']]}}
+     ],
      body:'設計部の担当者が協力会社とのデータ共有のため、約2年前にフォルダを「リンクを知っている全員が閲覧可」に設定していたことが分かりました。\n中身は取引先A社の製品設計図面と、協力会社の社員約300名の氏名・連絡先の名簿です。アクセスログには、この1か月で海外のIPアドレスからの一括ダウンロードが複数回記録されています。\nランサムウェアの攻撃者と関係があるのかは、まだ分かりません。',
      choices:[
       {text:'両インシデントのIoC(IPアドレス、時刻、手口)を突き合わせ、攻撃者の関連を調べる',fx:{speed:5,rep:5,cost:-5,staff:-10},fb:'同じ攻撃者であれば、侵入経路の見立ても報告内容も変わります。関連の有無を早めに見極めることは重要です。'},
@@ -223,6 +255,12 @@ const DEF={
       {text:'ダウンロードされたファイルを特定し、影響を受ける関係者の一覧を作る',fx:{speed:5,rep:10,cost:-5,staff:-10},fb:'報告と通知の前提となる作業です。図面(取引先)と名簿(個人)では、連絡先も報告先も異なることを整理しましょう。'}
      ]},
     {inc:'R',time:'2日目 09:00',key:'LANTERN',title:'リークサイトへの掲載',minutes:6,
+     video:[
+      {id:'leak',dur:13,clock:'2日目 09:00',lines:[[0.6,'','2日目の朝。攻撃者のリークサイトに、社名が掲載された。'],[6.6,'','顧客リスト約1万2千件の一部が、サンプルとして公開されている。']],
+       data:{timer:187200,victims:[['MINATO SEIKI','製造業 / 掲載 2日目 09:00',''],['ACME TRADING','卸売業 / 公開済み','PUBLISHED'],['EXAMPLE PRINTING','印刷業 / 公開済み','PUBLISHED']],files:['customer_list_2026.xlsx(抜粋 200件)','見積書_2026_上期.pdf','顧客台帳_営業部.csv(抜粋)']}},
+      {id:'call',dur:11,clock:'2日目 09:40',lines:[[1.6,'取引先 担当','御社の顧客情報が流出したと聞きました。当社の分は大丈夫ですか?'],[7.4,'営業部 担当','……確認して、折り返しご連絡します。']],
+       data:{left:'主要取引先',right:'営業部'}}
+     ],
      body:'リークサイトに、同社の顧客リスト(約1万2千件)の一部がサンプルとして掲載されました。\n主要取引先2社から「当社の情報は大丈夫か」と問い合わせが入っています。',
      choices:[
       {text:'個人情報保護委員会へ速報を提出し、本人への通知・公表の準備を始める',fx:{speed:10,rep:15,cost:-10,staff:-15},fb:'漏えいのおそれがある時点で報告対象です。速報は把握から概ね3〜5日以内が目安です。'},
@@ -231,6 +269,10 @@ const DEF={
       {text:'漏えい範囲の特定を外部に委託し、並行して速報を提出する',fx:{speed:10,rep:10,cost:-20,staff:-5},fb:'正確な範囲特定と期限内の報告を両立できますが、費用がかさみます。'}
      ]},
     {inc:'L',time:'2日目 11:00',key:'CEDAR',title:'取引先からの照会',minutes:5,
+     video:[
+      {id:'call',dur:14,clock:'2日目 11:00',lines:[[1.6,'A社 購買部長','当社の図面が御社から流出したと、業界内で噂になっている。'],[6.4,'A社 購買部長','秘密保持契約では、すぐに通知する義務があるはずだが?'],[10.6,'営業部長','……事実関係を確認し、本日中にご説明いたします。']],
+       data:{left:'A社 購買部',right:'営業部長',leftBg:'#3d3a5c'}}
+     ],
      body:'取引先A社の購買部長から電話が入りました。\n「当社の図面が御社から流出したという話が業界内で出回っている。秘密保持契約では、漏えいのおそれを知った時点で速やかに通知する義務があるはずだ」\nA社は売上の約3割を占める主要顧客です。',
      choices:[
       {text:'A社に事実関係と現時点の調査状況を説明し、経営層から正式に謝罪する',fx:{speed:10,rep:15,cost:-5,staff:-10},fb:'契約上の通知義務を果たし、誠実な姿勢を示すことが信頼回復の第一歩です。'},
@@ -239,6 +281,12 @@ const DEF={
       {text:'A社に説明したうえで、図面の悪用監視と被害軽減策を共同で検討するよう提案する',fx:{speed:5,rep:15,cost:-15,staff:-10},fb:'被害を受けた取引先と対策を共有する姿勢は、関係維持に大きく役立ちます。費用負担の範囲は事前に整理を。'}
      ]},
     {inc:'R',time:'2日目 15:30',key:'MERIDIAN',title:'報道とSNS',minutes:5,
+     video:[
+      {id:'news',dur:13,clock:'2日目 15:30',lines:[[0.6,'','昼過ぎ、新聞社から取材の申し込みが入った。'],[6,'','SNSでは憶測が広がり、社員を名乗る投稿まで現れた。']],
+       data:{headline:'製造業でサイバー攻撃か 工場の生産停止も',ticker:'みなと精機 ランサムウェア被害の可能性 ― 取引先の図面流出も指摘 ― 同社は「確認中」',trend:'#みなと精機',posts:[[1,'@factory_watch','みなと精機の工場、今日も止まってるらしい'],[3,'@sec_news_jp','リークサイトに「MINATO SEIKI」が掲載されている模様'],[5.4,'@inside_m','中の人だけど社内は大混乱。図面も流出したって話'],[8,'@parts_buyer','うちの発注分、納期どうなるの……']]}},
+      {id:'call',dur:10,clock:'2日目 15:45',lines:[[1.6,'新聞社 記者','ランサムウェアの件と図面の流出、関係はあるんでしょうか?'],[6.6,'広報担当','……現在、確認中でして。']],
+       data:{left:'新聞社 記者',right:'広報担当',leftBg:'#3d3a5c'}}
+     ],
      body:'新聞社から取材依頼があり、記者は設計図面の流出との関係も尋ねています。SNSでは社名と「ランサム」の組み合わせが話題になり始めました。\nさらに、従業員の一人が個人アカウントで社内の混乱ぶりを投稿していることが分かりました。',
      choices:[
       {text:'公式サイトで第一報を公表し、問い合わせ窓口を設置する',fx:{speed:10,rep:15,cost:-10,staff:-15},fb:'自ら事実を出すことで憶測の拡散を抑えられます。窓口の運営要員を確保しましょう。'},
@@ -247,6 +295,12 @@ const DEF={
       {text:'従業員向けにSNS利用の注意喚起と想定問答を整え、翌朝に公表する',fx:{speed:-5,rep:5,cost:-5,staff:-10},fb:'足元を固める判断ですが、半日の遅れで外部の憶測が先行しました。'}
      ]},
     {inc:'L',time:'3日目 10:00',key:'QUARTZ',title:'個人情報の報告',minutes:6,
+     video:[
+      {id:'doc',dur:13,clock:'3日目 10:00 法務部',lines:[[0.6,'','3日目の朝。名簿が外部に持ち出されたことが確定した。'],[8,'法務担当','300人だから報告は不要……本当にそう言えるのか。']],
+       data:{title:'漏えい等報告(速報)',sub:'下書き — 法務部',cps:20,fields:[['事案の概要','クラウドストレージの公開設定の不備による漏えい',0.8],['対象','協力会社の社員 約300名(氏名・連絡先)',2.8],['発覚','1日目 11:30(外部からの通報)',4.8],['不正の目的のおそれ','海外IPからの一括ダウンロード 複数回',6.4],['ランサムウェアとの関係','調査中',8.6]]}},
+      {id:'call',dur:9,clock:'3日目 10:30',lines:[[1.6,'協力会社 総務部長','社員にどう説明すればいいんですか?'],[5,'調達部 担当','申し訳ありません。説明の内容は本日中にお伝えします。']],
+       data:{left:'協力会社 総務部',right:'調達部',leftBg:'#3d3a5c'}}
+     ],
      body:'協力会社の社員約300名分の名簿が、外部から一括ダウンロードされていたことが確認されました。\n協力会社からは「社員にどう説明すればよいのか」と問い合わせが来ています。ランサムウェアの件とあわせて、個人情報保護委員会への報告をどうするか決める必要があります。',
      choices:[
       {text:'ランサムウェアとは別の事案として委員会に速報し、協力会社と連携して本人に通知する',fx:{speed:10,rep:15,cost:-10,staff:-10},fb:'不正の目的によるおそれがある漏えいは、人数にかかわらず報告対象になり得ます。事案ごとに整理すると、後の確報も明確になります。'},
@@ -255,6 +309,11 @@ const DEF={
       {text:'報告と通知に加え、クラウド共有ルールの改定と全社研修を計画する',fx:{speed:5,rep:15,cost:-15,staff:-15},fb:'再発防止策まで示すと、報告の説得力と社外の信頼が高まります。要員と費用の手当てが必要です。'}
      ]},
     {inc:'C',time:'3日目 18:00',key:'BEACON',title:'要員の限界',minutes:5,
+     video:[
+      {id:'exterior',dur:7,clock:'3日目 18:00',lines:[[0.6,'','3日目の夜。本社ビルの明かりは、まだ消えない。']],data:{mood:'night',smoke:false}},
+      {id:'chat',dur:11,clock:'3日目 18:05 社内チャット',lines:[[8.6,'','限界は、すぐそこまで来ていた。']],
+       data:{msgs:[[1,'情','情報システム部 担当','#2b6cb0','すみません、少し横になってもいいですか。頭が回らなくて……','18:02'],[3.4,'メ','CSIRT メンバー','#2f855a','ログの同じ箇所を、3回見直していました。','18:04'],[5.8,'リ','CSIRT リーダー','#ff5c8a','……明日13時が支払い期限だ。ここで倒れるわけにはいかない。','18:06']]}}
+     ],
      body:'発生から3日目の夕方。CSIRTの中核メンバー5名は、ほぼ休みなしで二つのインシデントに対応し続けています。\nリーダーの判断ミスが目立ち始め、1名が体調不良を訴えました。ランサムウェアの支払い期限は明日の13:00です。',
      choices:[
       {text:'交代制を導入し、各インシデントの指揮者と代行者を決めて休息を取らせる',fx:{speed:-5,rep:5,cost:-5,staff:20},fb:'長期戦では休息が判断の質を保ちます。引き継ぎメモと代行者の権限をはっきりさせることが鍵です。'},
@@ -263,6 +322,12 @@ const DEF={
       {text:'他部署から応援を集め、情報漏えい側の定型作業(問い合わせ対応・名簿照合)を任せる',fx:{speed:0,rep:0,cost:-5,staff:10},fb:'定型作業の切り出しは有効です。応援者への手順説明と、扱う情報の管理を徹底してください。'}
      ]},
     {inc:'R',time:'4日目 13:00',key:'COBALT',title:'支払い期限の到来',minutes:5,
+     video:[
+      {id:'leak',dur:14,clock:'4日目 13:00',lines:[[0.6,'','4日目 13時。支払い期限を迎えた。'],[9,'','追加のデータが公開され、新たな期限が突きつけられた。']],
+       data:{timer:6,zeroAt:6,next:172800,victims:[['MINATO SEIKI','製造業 / 掲載 4日目',''],['ACME TRADING','卸売業 / 公開済み','PUBLISHED'],['EXAMPLE PRINTING','印刷業 / 公開済み','PUBLISHED']],files:['customer_list_2026.xlsx(抜粋 200件)'],newFiles:['人事評価_2025年度.xlsx','人事評価_コメント集.docx','次回公開予定:取引先情報 ― 48時間後']}},
+      {id:'chat',dur:10,clock:'4日目 13:20 経営会議',lines:[[7.4,'','社内に、迷いが広がり始めた。']],
+       data:{channel:'経営会議',channels:['全社連絡','経営会議','csirt-緊急'],msgs:[[1,'人','人事部長','#805ad5','公開されたのは社員の人事評価資料です。社員からの問い合わせが殺到しています。','13:18'],[4.2,'社','社長','#805ad5','次は取引先の情報だと? やはり払うべきではないのか。','13:22']]}}
+     ],
      body:'身代金の支払い期限を迎えました。攻撃者はリークサイトに追加のデータ(社員の人事評価資料の一部)を公開し、「48時間以内に支払わなければ取引先の情報もすべて公開する」と通告してきました。\n社内では「やはり払うべきではないか」という声が出始めています。',
      choices:[
       {text:'支払わない方針を維持し、公開されたデータを確認して、該当する社員に説明する',fx:{speed:5,rep:10,cost:0,staff:-10},fb:'方針を一貫させることが重要です。公開されたデータの当事者である社員へのケアも忘れずに。'},
@@ -271,6 +336,10 @@ const DEF={
       {text:'公開される前に取引先へ状況を知らせ、備えるべき対策を共有する',fx:{speed:10,rep:10,cost:-5,staff:-10},fb:'公開前に自ら伝えることで、取引先の被害を抑え、信頼を保てます。'}
      ]},
     {inc:'R',time:'5日目 10:00',key:'SUMMIT',title:'復旧方針の決定',minutes:6,
+     video:[
+      {id:'meet',dur:14,clock:'5日目 10:00 第2会議室',lines:[[0.6,'製造部長','ラインを止めて5日目です。もう限界ですよ。'],[7.6,'CSIRT リーダー','入口が開いたまま戻せば、また同じことが起きる。']],
+       data:{board:'復旧方針の検討 5日目',items:[[1.2,'バックアップから基幹系を復旧できる見込み'],[3,'侵入経路:VPN機器の脆弱性(未対処)','#c53030'],[4.8,'工場:生産停止 5日目','#c53030'],[6.6,'損失は日ごとに拡大']]}}
+     ],
      body:'オフラインバックアップから基幹システムを復旧できる見込みが立ちました。\nただし侵入経路とみられるVPN機器の脆弱性は未対処のままです。工場は生産停止が続き、損失が日々拡大しています。',
      choices:[
       {text:'VPN機器のパッチ適用と多要素認証の導入を終えてから、段階的に復旧する',fx:{speed:5,rep:10,cost:-10,staff:-10},fb:'侵入経路を塞いでからの復旧は再感染を防ぐ基本です。'},
@@ -279,6 +348,13 @@ const DEF={
       {text:'重要系統から優先順位をつけ、監視を強化しながら段階的に復旧する',fx:{speed:10,rep:10,cost:-10,staff:-15},fb:'業務継続と安全性のバランスが取れた判断です。侵入経路の対処も並行して必須です。'}
      ]},
     {inc:'L',time:'6日目 10:00',key:'TUNDRA',title:'二次被害の発生',minutes:5,
+     video:[
+      {id:'mailopen',dur:14,clock:'6日目 09:30 協力会社',lines:[[0.6,'','6日目。協力会社の社員に、一通のメールが届いた。'],[9.4,'','差出人は、みなと精機を名乗っていた。']],
+       data:{box:'受信トレイ — 協力会社 社員',subject:'【お詫び】情報漏えいに関する補償のお手続きについて',from:'support@minato-seiki-care.example',to:'協力会社 社員各位',time:'6日目 09:12',cps:32,
+        body:'このたびは弊社の情報漏えいにより、多大なるご迷惑をおかけしております。\n\n補償金のお支払いのため、下記より口座情報のご登録をお願いいたします。\n登録期限:本日中\n\nhttps://minato-seiki-care.example/claim\n\nみなと精機株式会社 補償窓口'}},
+      {id:'call',dur:9,clock:'6日目 10:00',lines:[[1.6,'協力会社 総務部長','御社の名前で、口座情報を求めるメールが社員に届いています!'],[6,'','漏えいした名簿が、悪用され始めた。']],
+       data:{left:'協力会社 総務部',right:'お客様相談窓口',leftBg:'#3d3a5c'}}
+     ],
      body:'協力会社から連絡がありました。「社員宛てに、御社の名をかたるメールが届いている。『情報漏えいのお詫び』として、補償の手続きと称して口座情報の入力を求める内容だ」\n漏えいした名簿が悪用された可能性があります。',
      choices:[
       {text:'公式サイトと協力会社を通じて注意喚起を出し、偽メールの特徴と正規の連絡手段を知らせる',fx:{speed:10,rep:10,cost:-5,staff:-10},fb:'二次被害の防止は、漏えいを起こした側の責任として最優先です。正規の連絡をどの経路で行うかを明示しましょう。'},
@@ -287,6 +363,11 @@ const DEF={
       {text:'注意喚起に加え、被害に遭った人のための相談窓口を開設する',fx:{speed:5,rep:15,cost:-15,staff:-15},fb:'被害者の支援まで行う姿勢は信頼回復につながります。窓口の人員と費用を見込んでおきましょう。'}
      ]},
     {inc:'C',time:'7日目 16:00',key:'VECTOR',title:'1週間の総括',minutes:6,
+     video:[
+      {id:'exterior',dur:8,clock:'7日目 16:00',lines:[[0.6,'','発生から1週間。工場のラインが、少しずつ動き始めた。']],data:{mood:'evening'}},
+      {id:'meet',dur:12,clock:'7日目 16:30 第2会議室',lines:[[0.6,'CSIRT リーダー','明日の取締役会で、この1週間をどう報告するか。'],[8,'','最後の判断が、残っている。']],
+       data:{board:'取締役会 報告事項(案)',items:[[1.2,'ランサムウェア:経緯・原因・復旧状況'],[2.8,'情報漏えい:経緯・報告・本人通知'],[4.4,'二次被害への対応'],[6,'再発防止策と確報の準備','#c53030']]}}
+     ],
      body:'発生から1週間。基幹システムは段階的に復旧しつつあり、情報漏えいの件も公表と本人への通知を終えました。\n明日の取締役会で、二つのインシデントの経緯と今後の方針を報告します。個人情報保護委員会への確報に向けた準備も始める必要があります。',
      choices:[
       {text:'経緯・原因・再発防止策を事案ごとに整理し、外部専門家の検証を加えて報告する',fx:{speed:5,rep:15,cost:-10,staff:-10},fb:'第三者の視点を入れると、報告の信頼性と再発防止の実効性が高まります。'},
@@ -335,6 +416,7 @@ function advance(){
   if(S.idx>=SC.injects.length)S.screen='result';
   else begin();
   save();render();
+  if(S.screen==='run'&&SC.autoVideo!==false)playInject(S.idx,true);
 }
 function choose(i){
   if(S.ans[S.idx]||remain()<=0)return;
@@ -416,7 +498,7 @@ function runHTML(){
     <div class="card">
      ${tagHTML(j)}
      <p class="inj-time">インジェクト ${vi+1} · ${esc(j.time)}${live?'':' · 振り返り表示中'}</p>
-     <h2>${esc(j.title)}</h2>
+     <div class="row" style="justify-content:space-between;align-items:flex-start"><h2 style="margin:0 0 10px">${esc(j.title)}</h2>${hasVideo(vi)?`<button id="replay" data-r="${vi}">映像を見る</button>`:''}</div>
      <div class="body">${esc(j.body)}</div>
      <h3>対応方針を選んでください</h3>
      <div class="ch">${opts}</div>
@@ -480,12 +562,13 @@ function render(){
 function bindSetup(){
   $('#pro-btn').onclick=proOpen;
   $('#team').oninput=e=>{S.team=e.target.value;save()};
-  $('#go').onclick=()=>{S.screen='run';S.idx=0;S.ans=[];begin();save();render()};
+  $('#go').onclick=()=>{S.screen='run';S.idx=0;S.ans=[];begin();save();render();if(SC.autoVideo!==false)playInject(0,true)};
 }
 function bindRun(){
   document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>choose(+b.dataset.c));
   document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{const v=+b.dataset.v;S.view=v===S.idx?null:v;render()});
   const bk=$('#back');if(bk)bk.onclick=()=>{S.view=null;render()};
+  const rp=$('#replay');if(rp)rp.onclick=()=>playInject(+rp.dataset.r,false);
   $('#kwf').onsubmit=e=>{e.preventDefault();tryKey()};
   $('#quit').onclick=()=>ask('演習を中止しますか','進行状況は破棄され、最初の画面に戻ります。',()=>{S.screen='setup';S.ans=[];S.idx=0;save();render()});
 }
@@ -499,154 +582,238 @@ function bindResult(){
   };
 }
 
-/* ===== プロローグ:場面の絵柄 ===== */
-const PRO=SC.prologue||[];
+/* ===== 映像:場面の型 =====
+   場面 = {id:型, dur:秒, clock:左上の時刻表示, lines:[[秒,話者,台詞]], data:{型ごとの内容}}
+   型:exterior office call console chat mail mailopen note leak news meet doc card */
 const sil=(x,y,s,c)=>`<g transform="translate(${x} ${y}) scale(${s})" fill="${c}"><circle cx="0" cy="-150" r="58"/><path d="M-120 60 C-120 -40 -70 -80 0 -80 C70 -80 120 -40 120 60Z"/></g>`;
+const typed=(txt,n)=>esc(String(txt).slice(0,Math.max(0,n)));
+const linkify=h=>h.replace(/(https?:\/\/[^\s<]+)/g,'<u style="color:#2b6cb0">$1</u>');
+const hms=sec=>{sec=Math.max(0,Math.floor(sec));return [sec/3600|0,(sec/60|0)%60,sec%60].map(v=>String(v).padStart(2,'0')).join(':')};
+const MOOD={dawn:['#0a2540','#2d4a7a','#e98c8c','#ffd6a0',.45],evening:['#1b1f4a','#5a3b7a','#e0765a','#f6b26b',.55],night:['#030b18','#071a33','#0c2747','#12335a',.75]};
 const SCN={
-  dawn(){
-    let win='';for(let r=0;r<4;r++)for(let c=0;c<9;c++){const lit=(r*7+c*3)%5<2;win+=`<rect x="${640+c*30}" y="${425+r*38}" width="18" height="22" fill="${lit?'#ffd27a':'#16304d'}"/>`}
-    return{html:`<div style="position:absolute;inset:0;background:linear-gradient(#0a2540 0%,#2d4a7a 42%,#e98c8c 76%,#ffd6a0 100%)"></div>
-     <div id="sun" style="position:absolute;left:820px;width:170px;height:170px;border-radius:50%;background:radial-gradient(#fff6d8,#ffd27a 60%,rgba(255,210,122,0) 72%)"></div>
-     <svg viewBox="0 0 1280 720" width="1280" height="720" style="position:absolute;inset:0">
-      <path d="M0 520 Q220 460 440 500 T880 490 T1280 505 V720 H0Z" fill="#5b6f9a" opacity=".55"/>
+  exterior(s){
+    const d=s.data||{},m=MOOD[d.mood||'dawn'];
+    let win='';for(let r=0;r<4;r++)for(let c=0;c<9;c++){const lit=((r*7+c*3)%10)/10<m[4];win+=`<rect x="${640+c*30}" y="${425+r*38}" width="18" height="22" fill="${lit?'#ffd27a':'#16304d'}"/>`}
+    const sky=d.mood==='night'?`<circle cx="1040" cy="140" r="46" fill="#f4f1de"/><circle cx="1058" cy="128" r="44" fill="${m[0]}"/>${Array.from({length:30},(_,i)=>`<circle cx="${(i*197)%1280}" cy="${(i*89)%330}" r="${i%3?1.5:2.5}" fill="#fff" opacity=".7"/>`).join('')}`:'';
+    return{html:`<div style="position:absolute;inset:0;background:linear-gradient(${m[0]} 0%,${m[1]} 42%,${m[2]} 76%,${m[3]} 100%)"></div>
+     ${d.mood==='night'?'':`<div id="sun" style="position:absolute;left:${d.mood==='evening'?260:820}px;width:170px;height:170px;border-radius:50%;background:radial-gradient(#fff6d8,#ffd27a 60%,rgba(255,210,122,0) 72%)"></div>`}
+     <svg viewBox="0 0 1280 720" width="1280" height="720" style="position:absolute;inset:0">${sky}
+      <path d="M0 520 Q220 460 440 500 T880 490 T1280 505 V720 H0Z" fill="#5b6f9a" opacity="${d.mood==='night'?.25:.55}"/>
       <path d="M0 560 Q300 530 640 552 T1280 548 V720 H0Z" fill="#283f63" opacity=".8"/>
-      <g id="smoke" fill="#dfe6f0" opacity=".35"><circle cx="467" cy="310" r="22"/><circle cx="490" cy="282" r="28"/><circle cx="520" cy="250" r="34"/></g>
-      <g fill="#0d2238">
-       <path d="M110 600 V470 l60-42 v42 l60-42 v42 l60-42 v42 l60-42 v42 l60-42 v42 V600Z"/>
-       <rect x="450" y="320" width="34" height="280"/><rect x="505" y="372" width="28" height="228"/>
-       <rect x="620" y="398" width="300" height="202"/><rect x="600" y="388" width="340" height="16"/>
-       <path d="M960 600 V505 Q1080 450 1200 505 V600Z"/>
-      </g>
+      <g id="smoke" fill="#dfe6f0" opacity="${d.smoke===false?0:.35}"><circle cx="467" cy="310" r="22"/><circle cx="490" cy="282" r="28"/><circle cx="520" cy="250" r="34"/></g>
+      <g fill="#0d2238"><path d="M110 600 V470 l60-42 v42 l60-42 v42 l60-42 v42 l60-42 v42 l60-42 v42 V600Z"/><rect x="450" y="320" width="34" height="280"/><rect x="505" y="372" width="28" height="228"/><rect x="620" y="398" width="300" height="202"/><rect x="600" y="388" width="340" height="16"/><path d="M960 600 V505 Q1080 450 1200 505 V600Z"/></g>
       <rect x="690" y="360" width="160" height="30" rx="4" fill="#0d2238"/><text x="770" y="382" text-anchor="middle" font-size="18" font-weight="700" fill="#ffd27a">みなと精機</text>
-      ${win}
-      <rect y="600" width="1280" height="120" fill="#081a2c"/>
-      <path d="M0 640 H1280" stroke="#1c3557" stroke-width="3" stroke-dasharray="40 30"/>
-     </svg>
-     <div id="ttl" style="position:absolute;left:0;right:0;top:96px;text-align:center;color:#fff;opacity:0;transition:opacity 1.2s">
-      <div style="font-size:24px;letter-spacing:.1em;color:#ffe9c7">インシデント対応机上演習</div>
-      <div style="font-size:64px;font-weight:700;text-shadow:0 4px 20px rgba(10,37,64,.6)">月曜日の朝</div></div>`,
-     update(t){$('#sun').style.top=(560-t*16)+'px';$('#smoke').setAttribute('transform',`translate(${t*9} ${-t*1.5})`);$('#ttl').style.opacity=t>0.8&&t<9?1:0}};
+      ${win}<rect y="600" width="1280" height="120" fill="#081a2c"/><path d="M0 640 H1280" stroke="#1c3557" stroke-width="3" stroke-dasharray="40 30"/></svg>
+     ${d.title?`<div id="ttl" style="position:absolute;left:0;right:0;top:96px;text-align:center;color:#fff;opacity:0;transition:opacity 1.2s">${d.kicker?`<div style="font-size:24px;letter-spacing:.1em;color:#ffe9c7">${esc(d.kicker)}</div>`:''}<div style="font-size:64px;font-weight:700;text-shadow:0 4px 20px rgba(10,37,64,.6)">${esc(d.title)}</div></div>`:''}`,
+     update(t){const sun=$('#sun');if(sun)sun.style.top=(d.mood==='evening'?420+t*12:560-t*16)+'px';$('#smoke').setAttribute('transform',`translate(${t*9} ${-t*1.5})`);const tt=$('#ttl');if(tt)tt.style.opacity=t>0.8&&t<s.dur-1?1:0}};
   },
-  office(){
-    const f=[['請求書_2026-12.xlsx','#1f9d55'],['見積書_A社向け.docx','#2b6cb0'],['支払予定一覧.xlsx','#1f9d55'],['経費精算_11月.xlsx','#1f9d55'],['取引先台帳.xlsx','#1f9d55'],['月次決算報告.pptx','#dd6b20'],['予算案_2027年度.xlsx','#1f9d55']];
+  office(s){
+    const d=s.data||{},f=d.files||[['請求書_2026-12.xlsx','#1f9d55'],['見積書_A社向け.docx','#2b6cb0'],['支払予定一覧.xlsx','#1f9d55'],['経費精算_11月.xlsx','#1f9d55'],['取引先台帳.xlsx','#1f9d55'],['月次決算報告.pptx','#dd6b20'],['予算案_2027年度.xlsx','#1f9d55']];
     return{html:`<div style="position:absolute;inset:0;background:linear-gradient(90deg,#1c3557,#24436b)"></div>
      <div style="position:absolute;right:60px;top:110px;width:260px;height:340px;background:repeating-linear-gradient(#ffe2b8 0 14px,#c9a77a 14px 18px);opacity:.85;border:10px solid #142a45"></div>
-     <div style="position:absolute;right:20px;top:420px;width:420px;height:300px;background:radial-gradient(ellipse at top,rgba(255,226,184,.25),transparent 70%)"></div>
      <div style="position:absolute;left:300px;top:80px;width:640px;height:420px;background:#0b1626;border-radius:14px;padding:18px;box-shadow:0 30px 60px rgba(0,0,0,.4)">
       <div style="background:#eef3f8;height:100%;border-radius:4px;overflow:hidden;color:#1a2433">
-       <div style="background:#d7e1ec;padding:8px 14px;font-size:16px">共有フォルダ ＞ 経理部 ＞ 2026年度</div>
-       ${f.map((x,i)=>`<div id="f${i}" style="display:flex;align-items:center;gap:12px;padding:5px 14px;font-size:19px;border-bottom:1px solid #d7e1ec;transition:background .3s"><i style="width:20px;height:24px;border-radius:3px;background:${x[1]}"></i><span>${x[0]}</span><b style="margin-left:auto;font-size:15px;color:#c53030"></b></div>`).join('')}
+       <div style="background:#d7e1ec;padding:8px 14px;font-size:16px">${esc(d.folder||'共有フォルダ ＞ 経理部 ＞ 2026年度')}</div>
+       ${f.map((x,i)=>`<div id="f${i}" style="display:flex;align-items:center;gap:12px;padding:5px 14px;font-size:19px;border-bottom:1px solid #d7e1ec;transition:background .3s"><i style="width:20px;height:24px;border-radius:3px;background:${x[1]}"></i><span>${esc(x[0])}</span><b style="margin-left:auto;font-size:15px;color:#c53030"></b></div>`).join('')}
        <div id="note" style="display:none;align-items:center;gap:12px;padding:5px 14px;font-size:19px;background:#fff3c4"><i style="width:20px;height:24px;border-radius:3px;background:#555"></i><span>!!!_READ_ME_TO_RESTORE_!!!.txt</span></div>
       </div></div>
      <div style="position:absolute;left:560px;top:500px;width:120px;height:70px;background:#0b1626"></div>
      <div style="position:absolute;left:0;right:0;top:560px;height:160px;background:linear-gradient(#6b5a48,#4a3d31)"></div>
      <svg viewBox="0 0 1280 720" width="1280" height="720" style="position:absolute;inset:0">${sil(250,700,1.15,'#0a1726')}</svg>`,
-     files:f,
      update(t){const n=Math.max(0,Math.min(f.length,Math.floor((t-2.2)/0.85)));f.forEach((x,i)=>{const el=$('#f'+i);if(!el)return;const on=i<n;el.style.background=on?'#ffe4ea':'';el.children[0].style.background=on?'#ff5c8a':x[1];el.children[1].textContent=x[0]+(on?'.lockd':'');el.children[2].textContent=on?'暗号化':''});$('#note').style.display=t>9.5?'flex':'none'},
      sfx:f.map((x,i)=>[2.2+(i+1)*0.85,'tick'])};
   },
-  call(){
-    return{html:`<div style="position:absolute;inset:0;background:#2a3f63;clip-path:polygon(0 0,58% 0,42% 100%,0 100%)"></div>
+  call(s){
+    const d=s.data||{};
+    return{html:`<div style="position:absolute;inset:0;background:${d.leftBg||'#2a3f63'};clip-path:polygon(0 0,58% 0,42% 100%,0 100%)"></div>
      <div style="position:absolute;inset:0;background:#0f2a44;clip-path:polygon(58% 0,100% 0,100% 100%,42% 100%)"></div>
      <svg viewBox="0 0 1280 720" width="1280" height="720" style="position:absolute;inset:0">
       ${sil(300,640,1.3,'#0c1b2e')}<rect x="345" y="370" width="34" height="78" rx="8" fill="#ffd27a" transform="rotate(18 362 409)"/>
       ${sil(960,640,1.3,'#061322')}<path d="M890 470 A75 75 0 0 1 1030 470" stroke="#8fd3ff" stroke-width="12" fill="none"/><rect x="872" y="462" width="30" height="46" rx="10" fill="#8fd3ff"/><path d="M887 505 Q900 560 950 560" stroke="#8fd3ff" stroke-width="6" fill="none"/>
-      <rect x="1050" y="520" width="190" height="120" rx="8" fill="#16304d"/><rect x="1062" y="532" width="166" height="92" fill="#8fd3ff" opacity=".35"/>
-     </svg>
+      <rect x="1050" y="520" width="190" height="120" rx="8" fill="#16304d"/><rect x="1062" y="532" width="166" height="92" fill="#8fd3ff" opacity=".35"/></svg>
      <div id="rw" style="position:absolute;left:300px;top:340px;width:130px;height:130px"><div class="ringw" style="inset:0"></div><div class="ringw" style="inset:0;animation-delay:.6s"></div></div>
-     <div style="position:absolute;left:110px;top:120px;color:#ffe9c7;font-size:28px;font-weight:700">経理部</div>
-     <div style="position:absolute;right:110px;top:120px;color:#8fd3ff;font-size:28px;font-weight:700">ヘルプデスク</div>
+     <div style="position:absolute;left:110px;top:120px;color:#ffe9c7;font-size:28px;font-weight:700">${esc(d.left||'経理部')}</div>
+     <div style="position:absolute;right:110px;top:120px;color:#8fd3ff;font-size:28px;font-weight:700;text-align:right">${esc(d.right||'ヘルプデスク')}</div>
      <div id="tm" style="position:absolute;left:50%;top:120px;transform:translateX(-50%);background:#ff5c8a;color:#fff;font:700 22px/1 'Hanken Grotesk',sans-serif;padding:8px 16px;border-radius:99px"></div>`,
-     update(t){$('#rw').style.display=t<1.6?'block':'none';const s=Math.max(0,Math.floor(t-1.6));$('#tm').textContent=t<1.6?'着信中':'通話中 00:'+String(s).padStart(2,'0')},
+     update(t){$('#rw').style.display=t<1.6?'block':'none';const sec=Math.max(0,Math.floor(t-1.6));$('#tm').textContent=t<1.6?'着信中':'通話中 00:'+String(sec).padStart(2,'0')},
      sfx:[[0.1,'ring'],[0.9,'ring']]};
   },
-  edr(){
-    const H=['PC-ACC-012','PC-ACC-007','FS-01','PC-ACC-015','PC-SLS-031','PC-ACC-003','FS-02','PC-HR-004','PC-ENG-118','PC-SLS-009','PC-ACC-021','PC-ENG-102'];
+  console(s){
+    const d=s.data||{},H=d.rows||['PC-ACC-012','PC-ACC-007','FS-01','PC-ACC-015','PC-SLS-031','PC-ACC-003','FS-02','PC-HR-004','PC-ENG-118','PC-SLS-009','PC-ACC-021','PC-ENG-102'].map((h,i)=>['08:41:'+String(3+i*4).padStart(2,'0'),h,'不審なプロセスによるファイルの大量書き換え','重大']);
+    const rate=d.rate||1.25,max=d.max||41,cols=d.cols||'110px 170px 1fr 70px';
     return{html:`<div style="position:absolute;inset:0;background:#0b1220;color:#dfe8f3">
-      <div style="display:flex;align-items:center;gap:16px;padding:22px 360px 22px 48px;background:#111b2e;font-size:22px"><b>EDR 管理コンソール</b><span style="color:#8a9bb0">アラート一覧</span><span id="crit" style="margin-left:auto;background:#ff5c8a;color:#fff;padding:4px 14px;border-radius:99px;font-weight:700">重大 0</span></div>
+      <div style="display:flex;align-items:center;gap:16px;padding:22px 430px 22px 48px;background:#111b2e;font-size:22px"><b>${esc(d.title||'EDR 管理コンソール')}</b><span style="color:#8a9bb0">${esc(d.sub||'アラート一覧')}</span><span id="crit" style="margin-left:auto;background:#ff5c8a;color:#fff;padding:4px 14px;border-radius:99px;font-weight:700"></span></div>
       <div style="position:absolute;left:48px;top:120px;width:300px">
-       <div style="color:#8a9bb0;font-size:20px">ランサムウェアの疑い</div>
-       <div style="font:700 140px/1 'Hanken Grotesk',sans-serif;color:#ff5c8a"><span id="cnt">0</span><span style="font-size:40px">台</span></div>
-       <div style="color:#8a9bb0;font-size:20px;margin-bottom:24px">ファイルの大量書き換えを検知した端末</div>
+       <div style="color:#8a9bb0;font-size:20px">${esc(d.kicker||'ランサムウェアの疑い')}</div>
+       <div style="font:700 140px/1 'Hanken Grotesk',sans-serif;color:#ff5c8a"><span id="cnt">0</span><span style="font-size:40px">${esc(d.unit||'台')}</span></div>
+       <div style="color:#8a9bb0;font-size:20px;margin-bottom:24px">${esc(d.metric||'ファイルの大量書き換えを検知した端末')}</div>
        <div id="spark" style="display:flex;align-items:flex-end;gap:6px;height:120px"></div></div>
       <div id="rows" style="position:absolute;left:400px;right:48px;top:110px;font-size:19px"></div></div>`,
-     update(t){const n=Math.max(0,Math.min(H.length,Math.floor((t-0.5)*1.25)));const rows=$('#rows');
-       while(rows.children.length<n){const i=rows.children.length;const d=document.createElement('div');d.className='up';d.style.cssText='display:grid;grid-template-columns:110px 170px 1fr 70px;gap:12px;padding:9px 14px;margin-bottom:6px;background:#16223a;border-left:5px solid #ff5c8a;border-radius:4px';
-         d.innerHTML=`<span style="color:#8a9bb0">08:41:${String(3+i*4).padStart(2,'0')}</span><b>${H[i]}</b><span>不審なプロセスによるファイルの大量書き換え</span><span style="color:#ff5c8a;font-weight:700">重大</span>`;rows.prepend(d)}
+     update(t){const n=Math.max(0,Math.min(H.length,Math.floor((t-0.5)*rate)));const rows=$('#rows');
+       while(rows.children.length<n){const r=H[rows.children.length];const el=document.createElement('div');el.className='up';el.style.cssText=`display:grid;grid-template-columns:${cols};gap:12px;padding:9px 14px;margin-bottom:6px;background:#16223a;border-left:5px solid #ff5c8a;border-radius:4px`;
+         el.innerHTML=`<span style="color:#8a9bb0">${esc(r[0])}</span><b>${esc(r[1])}</b><span>${esc(r[2])}</span><span style="color:#ff5c8a;font-weight:700">${esc(r[3]||'')}</span>`;rows.prepend(el)}
        while(rows.children.length>n)rows.firstChild.remove();
-       $('#cnt').textContent=Math.min(41,Math.round(n*3.4));$('#crit').textContent='重大 '+n;
-       $('#spark').innerHTML=Array.from({length:12},(_,i)=>`<i style="flex:1;background:${i<n?'#ff5c8a':'#16223a'};height:${10+(i<n?i*i*0.7:0)}%"></i>`).join('')},
-     sfx:H.map((x,i)=>[0.5+(i+1)/1.25,'beep'])};
+       $('#cnt').textContent=Math.min(max,Math.round(n*max/H.length));$('#crit').textContent=(d.badge||'重大')+' '+n;
+       $('#spark').innerHTML=Array.from({length:12},(_,i)=>`<i style="flex:1;background:${i<n*12/H.length?'#ff5c8a':'#16223a'};height:${10+(i<n*12/H.length?i*i*0.7:0)}%"></i>`).join('')},
+     sfx:H.map((x,i)=>[0.5+(i+1)/rate,'beep'])};
   },
-  chat(){
-    const M=[[1.2,'情','情報システム部 担当','#2b6cb0','【緊急】ランサムウェアの疑い。経理部を中心に、複数の端末でファイルの暗号化を検知しています。'],[3.8,'情','情報システム部 担当','#2b6cb0','被害は拡大中。ファイルサーバーも影響を受けている可能性があります。'],[6.2,'リ','CSIRT リーダー','#ff5c8a','CSIRTメンバーは至急、第2会議室に集合してください。'],[8.2,'総','総務部長','#805ad5','経営陣にはどこまで伝えればいい?']];
+  chat(s){
+    const d=s.data||{},M=d.msgs||[];
+    const ch=d.channels||['全社連絡','情報システム部','csirt-緊急','経理部'],cur=d.channel||'csirt-緊急';
     return{html:`<div style="position:absolute;inset:0;background:#0b1626;display:grid;grid-template-columns:260px 1fr;color:#1a2433">
-      <div style="background:#16304d;color:#c6d6e8;padding:30px 20px;font-size:20px;line-height:2.1"><b style="color:#fff;font-size:22px">みなと精機</b><br># 全社連絡<br># 情報システム部<br><span style="background:#ff5c8a;color:#fff;padding:2px 10px;border-radius:6px"># csirt-緊急</span><br># 経理部</div>
-      <div style="background:#f4f7fb;display:flex;flex-direction:column"><div style="padding:22px 360px 22px 32px;border-bottom:1px solid #d7e1ec;font-size:24px;font-weight:700"># csirt-緊急</div><div id="msgs" style="padding:20px 32px;display:flex;flex-direction:column;gap:16px;font-size:21px"></div></div></div>
-      <div id="phone" style="position:absolute;right:70px;bottom:120px;width:170px;height:300px;border-radius:26px;background:#0b1626;border:6px solid #2a3f63;display:none;padding:40px 12px;color:#fff;text-align:center"><div style="background:#ff5c8a;border-radius:12px;padding:10px;font-size:17px;font-weight:700">CSIRT<br>緊急招集</div><div style="margin-top:20px;font-size:15px;color:#8fd3ff">着信 3件</div></div>`,
-     update(t){const box=$('#msgs');let html='';for(const[at,ic,who,col,txt]of M){if(t>=at)html+=`<div class="up" style="display:grid;grid-template-columns:52px 1fr;gap:14px"><b style="width:52px;height:52px;border-radius:10px;background:${col};color:#fff;display:grid;place-items:center;font-size:22px">${ic}</b><div><b>${who}</b> <span style="color:#8a9bb0;font-size:16px">08:4${4+M.indexOf(M.find(m=>m[0]===at))>>0}</span><br>${txt}</div></div>`;else if(t>=at-1.1){html+=`<div class="dots" style="padding-left:66px"><i></i><i></i><i></i></div>`;break}else break}
+      <div style="background:#16304d;color:#c6d6e8;padding:30px 20px;font-size:20px;line-height:2.1"><b style="color:#fff;font-size:22px">みなと精機</b><br>${ch.map(c=>c===cur?`<span style="background:#ff5c8a;color:#fff;padding:2px 10px;border-radius:6px"># ${esc(c)}</span>`:`# ${esc(c)}`).join('<br>')}</div>
+      <div style="background:#f4f7fb;display:flex;flex-direction:column"><div style="padding:22px 360px 22px 32px;border-bottom:1px solid #d7e1ec;font-size:24px;font-weight:700"># ${esc(cur)}</div><div id="msgs" style="padding:20px 32px;display:flex;flex-direction:column;gap:16px;font-size:21px"></div></div></div>
+      ${d.phone?`<div id="phone" style="position:absolute;right:70px;bottom:120px;width:170px;height:300px;border-radius:26px;background:#0b1626;border:6px solid #2a3f63;display:none;padding:40px 12px;color:#fff;text-align:center"><div style="background:#ff5c8a;border-radius:12px;padding:10px;font-size:17px;font-weight:700">CSIRT<br>緊急招集</div><div style="margin-top:20px;font-size:15px;color:#8fd3ff">着信 3件</div></div>`:''}`,
+     update(t){const box=$('#msgs');let html='';for(const[at,ic,who,col,txt,tm]of M){if(t>=at)html+=`<div class="up" style="display:grid;grid-template-columns:52px 1fr;gap:14px"><b style="width:52px;height:52px;border-radius:10px;background:${esc(col)};color:#fff;display:grid;place-items:center;font-size:22px">${esc(ic)}</b><div><b>${esc(who)}</b> <span style="color:#8a9bb0;font-size:16px">${esc(tm||'')}</span><br>${esc(txt)}</div></div>`;else{if(t>=at-1.1)html+=`<div class="dots" style="padding-left:66px"><i></i><i></i><i></i></div>`;break}}
        if(box.dataset.h!==html){box.innerHTML=html;box.dataset.h=html}
-       const ph=$('#phone');ph.style.display=t>=9.2?'block':'none';ph.style.animation=t>=9.2&&t<11?'shake .25s infinite':'none'},
-     sfx:[...M.map(m=>[m[0],'chime']),[9.2,'buzz'],[9.9,'buzz']]};
+       const ph=$('#phone');if(ph){ph.style.display=t>=d.phone?'block':'none';ph.style.animation=t>=d.phone&&t<d.phone+1.8?'shake .25s infinite':'none'}},
+     sfx:[...M.map(m=>[m[0],'chime']),...(d.phone?[[d.phone,'buzz'],[d.phone+.7,'buzz']]:[])]};
   },
-  mail(){
-    const L=[['総務部','年末の大掃除について','08:12'],['営業部','来週の展示会の準備','08:20'],['経理部','11月分 経費精算の締め切り','08:31'],['人事部','健康診断の日程のお知らせ','08:33']];
-    const row=(f,s,t,n)=>`<div style="display:grid;grid-template-columns:24px 380px 1fr 80px;gap:12px;padding:16px 24px;border-bottom:1px solid #d7e1ec;${n?'background:#fff7d6;font-weight:700':'color:#4a5568'}"><i style="width:12px;height:12px;border-radius:50%;margin-top:7px;background:${n?'#e0a800':'transparent'}"></i><span>${f}</span><span>${s}</span><span>${t}</span></div>`;
+  mail(s){
+    const d=s.data||{},L=d.list||[['総務部','年末の大掃除について','08:12'],['営業部','来週の展示会の準備','08:20'],['経理部','11月分 経費精算の締め切り','08:31'],['人事部','健康診断の日程のお知らせ','08:33']],nw=d.new||['security-research@example.net','御社のクラウドストレージについて','08:46'];
+    const row=(f,sb,tm,n)=>`<div style="display:grid;grid-template-columns:24px 380px 1fr 80px;gap:12px;padding:16px 24px;border-bottom:1px solid #d7e1ec;${n?'background:#fff7d6;font-weight:700':'color:#4a5568'}"><i style="width:12px;height:12px;border-radius:50%;margin-top:7px;background:${n?'#e0a800':'transparent'}"></i><span>${esc(f)}</span><span>${esc(sb)}</span><span>${esc(tm)}</span></div>`;
     return{html:`<div style="position:absolute;inset:0;background:#e9eef4;color:#1a2433;font-size:21px">
-      <div style="padding:22px 360px 22px 48px;background:#fff;border-bottom:1px solid #d7e1ec;font-size:24px;font-weight:700">受信トレイ — お客様相談窓口 <span id="unread" style="font-size:18px;color:#8a9bb0;font-weight:400"></span></div>
+      <div style="padding:22px 360px 22px 48px;background:#fff;border-bottom:1px solid #d7e1ec;font-size:24px;font-weight:700">${esc(d.box||'受信トレイ — お客様相談窓口')} <span id="unread" style="font-size:18px;color:#8a9bb0;font-weight:400"></span></div>
       <div style="display:grid;grid-template-columns:1fr 360px;height:calc(100% - 74px)"><div style="background:#fff"><div id="nw"></div>${L.map(r=>row(...r,0)).join('')}</div>
       <div style="display:grid;place-items:center;color:#8a9bb0;border-left:1px solid #d7e1ec">メールが選択されていません</div></div></div>`,
-     update(t){const nw=$('#nw');if(t>=1.4&&!nw.innerHTML){nw.innerHTML=`<div class="up">${row('security-research@example.net','御社のクラウドストレージについて','08:46',1)}</div>`}if(t<1.4&&nw.innerHTML)nw.innerHTML='';$('#unread').textContent=t>=1.4?'未読 1件':''},
+     update(t){const el=$('#nw');if(t>=1.4&&!el.innerHTML)el.innerHTML=`<div class="up">${row(...nw,1)}</div>`;if(t<1.4&&el.innerHTML)el.innerHTML='';$('#unread').textContent=t>=1.4?'未読 1件':''},
      sfx:[[1.4,'chime']]};
   },
-  end(){
+  mailopen(s){
+    const d=s.data||{},cps=d.cps||30;
+    return{html:`<div style="position:absolute;inset:0;background:#e9eef4;color:#1a2433">
+      <div style="padding:22px 360px 22px 48px;background:#fff;border-bottom:1px solid #d7e1ec;font-size:24px;font-weight:700">${esc(d.box||'受信トレイ')}</div>
+      <div style="position:absolute;left:48px;right:48px;top:96px;bottom:24px;background:#fff;border-radius:10px;padding:28px 36px;box-shadow:0 10px 30px rgba(10,37,64,.12)">
+       <div style="font-size:30px;font-weight:700;margin-bottom:10px">${esc(d.subject||'')}</div>
+       <div style="font-size:18px;color:#4a5568;padding-bottom:14px;border-bottom:1px solid #d7e1ec;margin-bottom:16px">差出人: <b style="color:#1a2433">${esc(d.from||'')}</b>　宛先: ${esc(d.to||'')}　${esc(d.time||'')}</div>
+       <div id="mb" style="font-size:22px;line-height:1.6;white-space:pre-wrap"></div></div></div>`,
+     update(t){const n=Math.floor((t-0.8)*cps);const el=$('#mb');const h=linkify(typed(d.body||'',n));if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h}},
+     sfx:[[0.3,'chime']]};
+  },
+  note(s){
+    const d=s.data||{},cps=d.cps||22;
+    return{html:`<div style="position:absolute;inset:0;background:radial-gradient(ellipse at center,#2a0a14,#050505 75%);color:#f1f1f1;font-family:ui-monospace,Menlo,'Noto Sans JP',monospace">
+      <div style="position:absolute;left:120px;right:120px;top:70px;text-align:center"><div id="nt" style="font-size:44px;font-weight:700;color:#ff3b6b;letter-spacing:.04em;animation:blink 1.4s infinite">${esc(d.title||'YOUR FILES HAVE BEEN ENCRYPTED')}</div></div>
+      <div id="nb" style="position:absolute;left:150px;right:520px;top:160px;font-size:25px;line-height:1.65;white-space:pre-wrap"></div>
+      <div style="position:absolute;right:120px;top:300px;width:360px;text-align:center;border:2px solid #ff3b6b;padding:18px 0;border-radius:8px"><span style="font-size:22px;color:#c9a0aa">残り時間</span><div id="ntm" style="font:700 64px/1.1 'Hanken Grotesk',monospace;color:#ff3b6b"></div></div></div>`,
+     update(t){$('#nb').textContent=String(d.body||'').slice(0,Math.max(0,Math.floor((t-1)*cps)));$('#ntm').textContent=hms((d.timer||259200)-t)},
+     sfx:[[0.4,'low']]};
+  },
+  leak(s){
+    const d=s.data||{},V=d.victims||[],z=d.zeroAt;
+    return{html:`<div style="position:absolute;inset:0;background:#0a0a0c;color:#e8e8ea;font-family:ui-monospace,Menlo,'Noto Sans JP',monospace">
+      <div style="padding:22px 360px 22px 48px;border-bottom:1px solid #2a2a30;font-size:28px;font-weight:700;color:#ff3b6b">${esc(d.site||'LOCKD // LEAKS')}<span style="font-size:18px;color:#77777f;margin-left:18px">${esc(d.sub||'支払わなかった企業のリスト')}</span></div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:18px;padding:28px 48px">${V.map((v,i)=>`<div style="border:2px solid ${i===0?'#ff3b6b':'#2a2a30'};padding:18px;border-radius:6px;background:${i===0?'#1a0a10':'#121216'};position:relative"><div style="font-size:24px;font-weight:700">${esc(v[0])}</div><div style="font-size:16px;color:#77777f;margin:6px 0">${esc(v[1]||'')}</div><div id="lv${i}" style="font-size:30px;color:${i===0?'#ff3b6b':'#bbb'}">${esc(v[2]||'')}</div>${i===0?'<div id="stamp" style="position:absolute;right:12px;top:12px;border:3px solid #ff3b6b;color:#ff3b6b;padding:2px 10px;font-weight:700;transform:rotate(8deg);display:none">PUBLISHED</div>':''}</div>`).join('')}</div>
+      <div style="padding:0 48px"><div style="font-size:18px;color:#77777f;margin-bottom:8px">${esc(d.filesLabel||'公開済みのサンプル')}</div><div id="lf" style="font-size:21px;line-height:1.9"></div></div></div>`,
+     update(t){const after=z!=null&&t>=z;const tm=after?(d.next||172800)-(t-z):(d.timer||0)-t;const lv=$('#lv0');if(lv)lv.textContent=d.timer||after?hms(tm):'';const st=$('#stamp');if(st)st.style.display=after?'block':'none';
+       const files=[...(d.files||[]),...(after?d.newFiles||[]:[])];const n=Math.max(0,Math.floor((t-1.5)/0.8));const h=files.slice(0,after?files.length:n).map((f,i)=>`<div class="fade">▸ ${esc(f)}${i>=(d.files||[]).length?' <span style="color:#ff3b6b">NEW</span>':''}</div>`).join('');const el=$('#lf');if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h}},
+     sfx:z!=null?[[z,'low']]:[[0.4,'beep']]};
+  },
+  news(s){
+    const d=s.data||{},P=d.posts||[];
+    return{html:`<div style="position:absolute;inset:0;background:#0b1626;display:grid;grid-template-columns:62% 38%">
+      <div style="position:relative;background:linear-gradient(160deg,#18406e,#0a2540);overflow:hidden">
+       <div style="position:absolute;left:36px;top:30px;background:#fff;color:#0a2540;font:700 22px/1 'Hanken Grotesk',sans-serif;padding:8px 12px">NEWS</div>
+       <svg viewBox="0 0 790 720" width="790" height="720" style="position:absolute;inset:0">${sil(400,620,1.25,'#06182b')}<rect x="0" y="560" width="790" height="160" fill="#06182b"/></svg>
+       <div style="position:absolute;left:0;right:0;bottom:232px;background:#fff;color:#0a2540;padding:14px 24px;font-size:30px;font-weight:700"><span style="background:#ff5c8a;color:#fff;padding:2px 10px;margin-right:12px;font-size:22px;vertical-align:middle">速報</span>${esc(d.headline||'')}</div>
+       <div style="position:absolute;left:0;right:0;bottom:184px;height:48px;background:#0a2540;overflow:hidden"><div id="tk" style="position:absolute;white-space:nowrap;color:#ffd27a;font-size:22px;line-height:48px">${esc(d.ticker||'')}</div></div></div>
+      <div style="background:#fff;color:#1a2433;padding:26px 24px;overflow:hidden"><div style="font-size:18px;color:#8a9bb0">トレンド</div><div style="font-size:28px;font-weight:700;margin-bottom:14px">${esc(d.trend||'')}</div><div id="ps"></div></div></div>`,
+     update(t){$('#tk').style.transform=`translateX(${790-t*120}px)`;const h=P.filter(p=>t>=p[0]).map(p=>`<div class="up" style="border-top:1px solid #e2e8f0;padding:12px 0;font-size:19px"><b>${esc(p[1])}</b><br>${esc(p[2])}</div>`).reverse().join('');const el=$('#ps');if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h}},
+     sfx:P.map(p=>[p[0],'tick'])};
+  },
+  meet(s){
+    const d=s.data||{},I=d.items||[];
+    return{html:`<div style="position:absolute;inset:0;background:linear-gradient(#243f66,#1c3557)"></div>
+     <div style="position:absolute;left:190px;top:60px;width:900px;height:380px;background:#f7f9fb;border:14px solid #9aa5b1;border-radius:6px;box-shadow:0 20px 40px rgba(0,0,0,.35);padding:26px 40px;color:#1a3a6b;font-family:'Noto Sans JP',sans-serif">
+      <div style="font-size:32px;font-weight:700;border-bottom:3px solid #1a3a6b;padding-bottom:8px;margin-bottom:14px">${esc(d.board||'')}</div>
+      ${I.map((it,i)=>`<div id="mi${i}" style="font-size:27px;line-height:1.65;color:${esc(it[2]||'#1a3a6b')};clip-path:inset(0 100% 0 0);transition:clip-path 1.1s linear">・${esc(it[1])}</div>`).join('')}</div>
+     <svg viewBox="0 0 1280 720" width="1280" height="720" style="position:absolute;inset:0">${sil(230,700,.95,'#0a1726')}${sil(1050,700,.95,'#0a1726')}</svg>
+     <div style="position:absolute;left:0;right:0;top:640px;height:80px;background:#3d3229"></div>
+     <svg viewBox="0 0 1280 720" width="1280" height="720" style="position:absolute;inset:0">${sil(640,790,1.15,'#081320')}</svg>`,
+     update(t){I.forEach((it,i)=>{const el=$('#mi'+i);if(el)el.style.clipPath=t>=it[0]?'inset(0 0 0 0)':'inset(0 100% 0 0)'})},
+     sfx:I.map(it=>[it[0],'tick'])};
+  },
+  doc(s){
+    const d=s.data||{},F=d.fields||[],cps=d.cps||18;
+    return{html:`<div style="position:absolute;inset:0;background:#4a3d31"></div>
+     <div style="position:absolute;left:200px;top:40px;width:880px;height:620px;background:#fff;color:#1a2433;box-shadow:0 20px 50px rgba(0,0,0,.45);padding:36px 48px">
+      <div style="font-size:30px;font-weight:700;text-align:center;margin-bottom:6px">${esc(d.title||'')}</div><div style="text-align:center;color:#8a9bb0;font-size:17px;margin-bottom:22px">${esc(d.sub||'')}</div>
+      ${F.map((f,i)=>`<div style="display:grid;grid-template-columns:230px 1fr;border:1px solid #cbd5e0;margin-top:-1px"><div style="background:#edf2f7;padding:12px 14px;font-size:19px;font-weight:700">${esc(f[0])}</div><div id="df${i}" style="padding:12px 14px;font-size:20px;min-height:52px"></div></div>`).join('')}</div>`,
+     update(t){F.forEach((f,i)=>{const el=$('#df'+i);if(el)el.textContent=String(f[1]).slice(0,Math.max(0,Math.floor((t-(f[2]??(0.8+i*1.6)))*cps)))})},
+     sfx:[[0.3,'tick']]};
+  },
+  card(s){
+    const d=s.data||{};
     return{html:`<div style="position:absolute;inset:0;background:radial-gradient(ellipse at center,#123a63,#06182b 70%);color:#fff;text-align:center">
-      <div style="position:absolute;left:0;right:0;top:150px" class="fade"><div style="font-size:26px;color:#8fd3ff">インジェクト1 · 1日目 08:40</div><div style="font-size:60px;font-weight:700;margin-top:6px">異常の検知</div>
-      <div style="font:300 120px/1.1 'Hanken Grotesk',sans-serif;margin-top:20px;color:#ff5c8a">05:00</div></div></div>`,
+      <div style="position:absolute;left:0;right:0;top:150px" class="fade">${d.tag?`<div style="display:inline-block;border:2px solid ${esc(d.color||'#8fd3ff')};color:${esc(d.color||'#8fd3ff')};padding:2px 14px;border-radius:8px;font-size:22px;font-weight:700;margin-bottom:14px">${esc(d.tag)}</div>`:''}<div style="font-size:26px;color:#8fd3ff">${esc(d.label||'')}</div><div style="font-size:60px;font-weight:700;margin-top:6px">${esc(d.title||'')}</div>
+      <div style="font:300 120px/1.1 'Hanken Grotesk',sans-serif;margin-top:20px;color:#ff5c8a">${esc(d.big||'')}</div></div></div>`,
      sfx:[[0.3,'low']]};
   }
 };
+/* 旧プロローグの場面名との互換 */
+SCN.dawn=s=>SCN.exterior({...s,data:{mood:'dawn',kicker:'インシデント対応机上演習',title:'月曜日の朝',...(s.data||{})}});
+SCN.edr=s=>SCN.console(s);
+SCN.end=s=>SCN.card({...s,data:{label:'インジェクト1 · 1日目 08:40',title:'異常の検知',big:'05:00',...(s.data||{})}});
+SCN.chat0=SCN.chat;
+const CHAT0={phone:9.2,msgs:[[1.2,'情','情報システム部 担当','#2b6cb0','【緊急】ランサムウェアの疑い。経理部を中心に、複数の端末でファイルの暗号化を検知しています。','08:44'],[3.8,'情','情報システム部 担当','#2b6cb0','被害は拡大中。ファイルサーバーも影響を受けている可能性があります。','08:45'],[6.2,'リ','CSIRT リーダー','#ff5c8a','CSIRTメンバーは至急、第2会議室に集合してください。','08:46'],[8.2,'総','総務部長','#805ad5','経営陣にはどこまで伝えればいい?','08:47']]};
+SCN.chat=s=>SCN.chat0({...s,data:s.data||CHAT0});
 
-/* ===== プロローグ:効果音と読み上げ ===== */
+/* ===== 映像:効果音と読み上げ ===== */
 let AC=null;
 function tone(f,d,type='sine',v=.15,at=0){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain(),t0=AC.currentTime+at;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t0);g.gain.exponentialRampToValueAtTime(.001,t0+d);o.connect(g).connect(AC.destination);o.start(t0);o.stop(t0+d+.05)}
 const SFX={ring:()=>{for(let i=0;i<8;i++){tone(1300,.05,'square',.05,i*.05);tone(1500,.05,'square',.04,i*.05+.025)}},tick:()=>tone(240,.08,'triangle',.12),beep:()=>tone(880,.12,'square',.05),chime:()=>{tone(784,.25,'sine',.12);tone(1175,.4,'sine',.1,.12)},buzz:()=>tone(110,.35,'sawtooth',.08),low:()=>{tone(110,1.6,'sine',.2);tone(165,1.6,'sine',.08)}};
 const canTTS='speechSynthesis' in window;
-function say(who,txt){if(!canTTS||!P.snd||!txt)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);u.lang='ja-JP';u.rate=1.1;u.pitch=who?(who.includes('部長')?.8:who.includes('リーダー')?.95:who.includes('経理')?1.25:1.05):1;const v=speechSynthesis.getVoices().find(v=>/^ja/i.test(v.lang));if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){}}
+function say(who,txt){if(!canTTS||!P.snd||!txt)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);u.lang='ja-JP';u.rate=1.1;u.pitch=who?(/部長|社長/.test(who)?.8:who.includes('リーダー')?.95:/経理|窓口/.test(who)?1.25:1.05):1;const v=speechSynthesis.getVoices().find(v=>/^ja/i.test(v.lang));if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){}}
 
-/* ===== プロローグ:再生エンジン ===== */
-const P={open:false,i:0,t:0,play:false,last:0,li:-1,fi:0,sc:null,snd:false};
-const PT=PRO.reduce((a,s)=>a+s.dur,0);
-const pStart=i=>PRO.slice(0,i).reduce((a,s)=>a+s.dur,0);
+/* ===== 映像:プレイリスト ===== */
+const PRO=SC.prologue||[];
+const PT=PRO.reduce((x,sc)=>x+sc.dur,0);
+function injectCard(i){const j=SC.injects[i],c=incOf(j);return{id:'card',dur:5,clock:'',lines:[[0.6,'',`判断の持ち時間は${j.minutes}分。`]],data:{tag:c.name,color:c.color,label:`インジェクト${i+1} · ${j.time}`,title:j.title,big:mmss(j.minutes*60000)}}}
+const hasVideo=i=>Array.isArray(SC.injects[i]?.video)&&SC.injects[i].video.length>0;
+const injectList=i=>[...SC.injects[i].video,injectCard(i)];
+
+/* ===== 映像:再生エンジン ===== */
+const P={open:false,list:[],i:0,t:0,play:false,last:0,li:-1,fi:0,sc:null,snd:false,onClose:null,auto:false,endAt:0};
+const pTotal=()=>P.list.reduce((a,s)=>a+s.dur,0);
+const pStart=i=>P.list.slice(0,i).reduce((a,s)=>a+s.dur,0);
+const REC=window.__rec||null;
 function pGo(i){
-  P.i=Math.max(0,Math.min(PRO.length-1,i));P.t=0;P.li=-1;P.fi=0;
-  const s=PRO[P.i],r=(SCN[s.id]||SCN.end)(s);P.sc=r;$('#scene').innerHTML=r.html;$('#ptime').textContent=s.clock||'';
+  P.i=Math.max(0,Math.min(P.list.length-1,i));P.t=0;P.li=-1;P.fi=0;
+  const s=P.list[P.i],r=(SCN[s.id]||SCN.card)(s);P.sc=r;$('#scene').innerHTML=r.html;$('#ptime').textContent=s.clock||'';
   $('#cap').innerHTML='';if(canTTS)try{speechSynthesis.cancel()}catch(e){}
   pTick(0);
 }
 function pTick(dt){
-  const s=PRO[P.i];P.t+=dt;
-  if(P.t>=s.dur){if(P.i<PRO.length-1){pGo(P.i+1);return}P.t=s.dur;pPlay(false)}
+  const s=P.list[P.i];P.t+=dt;
+  if(P.t>=s.dur){if(P.i<P.list.length-1){pGo(P.i+1);return}P.t=s.dur;if(P.play){pPlay(false);if(P.auto)P.endAt=performance.now()}}
   P.sc.update&&P.sc.update(P.t);
-  const sf=P.sc.sfx||[];while(P.fi<sf.length&&sf[P.fi][0]<=P.t){if(P.snd&&dt>0)(SFX[sf[P.fi][1]]||(()=>{}))();P.fi++}
+  const sf=P.sc.sfx||[];while(P.fi<sf.length&&sf[P.fi][0]<=P.t){if(dt>0){if(P.snd)(SFX[sf[P.fi][1]]||(()=>{}))();if(REC)console.log('SFX '+sf[P.fi][1]+' '+(pStart(P.i)+sf[P.fi][0]).toFixed(3))}P.fi++}
   let li=-1;s.lines.forEach((l,k)=>{if(l[0]<=P.t)li=k});
-  if(li!==P.li){P.li=li;const l=s.lines[li];$('#cap').innerHTML=l&&l[2]?`${l[1]?`<b>${esc(l[1])}</b>`:''}${esc(l[2])}`:'';$('#cap').className=l&&!l[1]?'n':'';if(l&&dt>0)say(l[1],l[2])}
-  $('#pbar i').style.width=((pStart(P.i)+P.t)/PT*100)+'%';
+  if(li!==P.li){P.li=li;const l=s.lines[li];$('#cap').innerHTML=l&&l[2]?`${l[1]?`<b>${esc(l[1])}</b>`:''}${esc(l[2])}`:'';if(l&&dt>0)say(l[1],l[2])}
+  $('#pbar i').style.width=((pStart(P.i)+P.t)/pTotal()*100)+'%';
 }
-function pLoop(ts){if(!P.open)return;const dt=P.play?Math.min(.1,(ts-P.last)/1000):0;P.last=ts;if(P.play)pTick(dt);requestAnimationFrame(pLoop)}
-function pPlay(on){P.play=on;$('#pPlay').textContent=on?'一時停止':(P.i===PRO.length-1&&P.t>=PRO[P.i].dur?'最初から再生':'再生');if(!on&&canTTS)try{speechSynthesis.cancel()}catch(e){}}
-function pFit(){const w=$('#pwrap');const s=Math.min(w.clientWidth/1280,w.clientHeight/720);$('#stage').style.transform=`translate(-50%,-50%) scale(${s})`}
+function pLoop(ts){if(!P.open)return;const dt=P.play?Math.min(.1,(ts-P.last)/1000):0;P.last=ts;if(P.play)pTick(dt);if(P.endAt&&ts-P.endAt>1500){P.endAt=0;proClose();return}requestAnimationFrame(pLoop)}
+function pPlay(on){P.play=on;P.endAt=0;const done=P.i===P.list.length-1&&P.t>=P.list[P.i].dur;$('#pPlay').textContent=on?'一時停止':(done?'最初から再生':'再生');if(!on&&canTTS)try{speechSynthesis.cancel()}catch(e){}}
+function pFit(){const w=$('#pwrap');const sc=Math.min(w.clientWidth/1280,w.clientHeight/720);$('#stage').style.transform=`translate(-50%,-50%) scale(${sc})`}
 const proRO=new ResizeObserver(pFit);
-function proOpen(){
-  if(!PRO.length)return;P.open=true;$('#pro').classList.remove('hide');proRO.observe($('#pwrap'));pFit();pGo(0);P.last=performance.now();pPlay(true);requestAnimationFrame(pLoop);$('#pPlay').focus();
+function vidOpen(list,opt={}){
+  if(!list.length)return;if(REC)console.log('REC start '+performance.now().toFixed(0)+' '+list.reduce((x,sc)=>x+sc.dur,0));P.list=list;P.onClose=opt.onClose||null;P.auto=!!opt.auto;P.open=true;
+  $('#pClose').textContent=opt.closeLabel||'閉じる';$('#pro').setAttribute('aria-label',opt.label||'映像');
+  $('#pro').classList.remove('hide');proRO.observe($('#pwrap'));pFit();pGo(0);P.last=performance.now();pPlay(true);requestAnimationFrame(pLoop);$('#pPlay').focus();
 }
-function proClose(){P.open=false;pPlay(false);$('#pro').classList.add('hide');proRO.disconnect();if(location.hash==='#prologue')history.replaceState(null,'',location.pathname+location.search)}
-$('#pPlay').onclick=()=>{if(!P.play&&P.i===PRO.length-1&&P.t>=PRO[P.i].dur)pGo(0);pPlay(!P.play)};
+function proOpen(){vidOpen(PRO,{label:'プロローグ'})}
+function proClose(){if(!P.open)return;P.open=false;pPlay(false);$('#pro').classList.add('hide');proRO.disconnect();if(location.hash==='#prologue')history.replaceState(null,'',location.pathname+location.search);const f=P.onClose;P.onClose=null;f&&f()}
+function playInject(i,auto){
+  if(!hasVideo(i))return false;
+  vidOpen(injectList(i),{label:`インジェクト${i+1}の映像`,auto,closeLabel:auto?'インジェクトへ進む':'閉じる',onClose:auto?()=>{if(S.screen==='run'&&S.idx===i&&!S.ans[i]){S.t0=now();save();render()}}:null});
+  return true;
+}
+$('#pPlay').onclick=()=>{if(!P.play&&P.i===P.list.length-1&&P.t>=P.list[P.i].dur)pGo(0);pPlay(!P.play)};
 $('#pPrev').onclick=()=>pGo(P.t>1.5?P.i:P.i-1);
-$('#pNext').onclick=()=>{if(P.i<PRO.length-1)pGo(P.i+1)};
+$('#pNext').onclick=()=>{if(P.i<P.list.length-1)pGo(P.i+1)};
 $('#pClose').onclick=proClose;
 $('#pSnd').onchange=e=>{P.snd=e.target.checked;if(P.snd&&!AC)try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(err){}if(AC&&AC.state==='suspended')AC.resume();if(!P.snd&&canTTS)try{speechSynthesis.cancel()}catch(err){}};
-$('#pbar').onclick=e=>{const r=e.currentTarget.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*PT;let i=0;while(i<PRO.length-1&&pStart(i+1)<=x)i++;pGo(i);pTick(0);P.t=Math.max(0,x-pStart(i));P.li=-1;P.fi=(P.sc.sfx||[]).filter(f=>f[0]<=P.t).length;pTick(0)};
+$('#pbar').onclick=e=>{const r=e.currentTarget.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*pTotal();let i=0;while(i<P.list.length-1&&pStart(i+1)<=x)i++;pGo(i);P.t=Math.max(0,x-pStart(i));P.li=-1;P.fi=(P.sc.sfx||[]).filter(f=>f[0]<=P.t).length;pTick(0)};
 document.addEventListener('keydown',e=>{if(!P.open)return;if(e.key==='Escape')proClose();else if(e.key==='ArrowRight')$('#pNext').click();else if(e.key==='ArrowLeft')$('#pPrev').click();else if(e.key===' '&&e.target.tagName!=='BUTTON'&&e.target.tagName!=='INPUT'){e.preventDefault();$('#pPlay').click()}});
 window.addEventListener('hashchange',()=>{if(location.hash==='#prologue'&&!P.open)proOpen()});
 
@@ -666,7 +833,8 @@ function start(d){
   if(!S||!S.screen||(S.screen==='run'&&!SC.injects[S.idx]))S=fresh();
   window.claude?.hot?.snapshot?.(()=>S);
   render();
-  if(location.hash==='#prologue')proOpen();
+  if(REC){const st=document.createElement('style');st.textContent='#pctl{display:none!important}';document.head.appendChild(st);REC.list==='prologue'?proOpen():vidOpen(injectList(REC.inject),{})}
+  else if(location.hash==='#prologue')proOpen();
 }
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
