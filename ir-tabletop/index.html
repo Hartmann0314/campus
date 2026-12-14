@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>インシデント対応机上演習</title>
-<meta name="claude:search" content="ランサムウェア被害とクラウド設定不備による情報漏えいが並行して起きるシナリオを題材にしたインシデントハンドリングの机上演習(テーブルトップ演習)ツール。発生から1週間・14のインジェクトごとに選択肢を選び、持ち時間で回答が締め切られ、進行役が告げるインジェクトごとのキーワードを入力すると次のインジェクトが公開される。即効性・社会的評価・コスト・人員リソースの4指標が変化し、最後に総合スコアとランク、判断の振り返りが表示される。紺地に水色とピンクのゲージで描いた、ロールプレイ演習ゲーム風の画面。">
+<meta name="claude:search" content="ランサムウェア被害とクラウド設定不備による情報漏えいが並行して起きるシナリオを題材にしたインシデントハンドリングの机上演習(テーブルトップ演習)ツール。発生から1週間・14のインジェクトごとに選択肢を選び、持ち時間で回答が締め切られ、進行役が告げるインジェクトごとのキーワードを入力すると次のインジェクトが公開される。即効性・社会的評価・コスト・人員リソースの4指標が変化し、最後に総合スコアとランク、判断の振り返りが表示される。演習前には、発生当日の朝を描くアニメーションのプロローグ(ドラマ仕立ての導入映像)を字幕・効果音付きで再生できる。紺地に水色とピンクのゲージで描いた、ロールプレイ演習ゲーム風の画面。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;500;700&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -92,11 +92,45 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
 .hide{display:none!important}
 .ov{position:fixed;inset:0;background:rgba(4,16,30,.8);display:grid;place-items:center;z-index:9;padding:16px}
 .ov .card{max-width:520px}
+/* ===== プロローグ ===== */
+#pro{position:fixed;inset:0;z-index:20;background:#000;display:flex;flex-direction:column}
+#pwrap{flex:1;position:relative;overflow:hidden;min-height:0}
+#stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:center;overflow:hidden;background:#06182b;font-family:"Noto Sans JP","Hanken Grotesk",sans-serif}
+#scene{position:absolute;inset:0}
+#scene *{box-sizing:border-box}
+#cap{position:absolute;left:50%;bottom:40px;background:rgba(4,16,30,.8);padding:12px 28px;border-radius:12px;transform:translateX(-50%);width:max-content;max-width:1160px;text-align:center;text-wrap:balance;font-size:34px;line-height:1.45;color:#fff;text-shadow:0 2px 8px #000,0 0 2px #000;font-weight:700;transition:opacity .3s}
+#cap:empty{display:none}
+#cap b{display:block;font-size:22px;color:#8fd3ff;font-weight:700;margin-bottom:2px}
+#cap.n{font-weight:400;font-style:normal}
+#ptime{position:absolute;right:48px;top:30px;font:700 26px/1 "Hanken Grotesk","Noto Sans JP",sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:10px 16px;border-right:4px solid #ff5c8a}
+#ptime:empty{display:none}
+#pctl{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px max(16px,3vw);background:#082036;border-top:1px solid var(--line)}
+#pbar{flex:1 1 160px;height:8px;background:var(--bg);border-radius:4px;overflow:hidden;cursor:pointer}
+#pbar i{display:block;height:100%;width:0;background:var(--pink)}
+.fade{animation:fd .8s ease both}.up{animation:up .7s ease both}
+@keyframes fd{from{opacity:0}to{opacity:1}}
+@keyframes up{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+@keyframes ringw{0%{transform:scale(.6);opacity:.9}100%{transform:scale(1.8);opacity:0}}
+@keyframes blink{50%{opacity:.25}}
+@keyframes shake{0%,100%{transform:rotate(0)}25%{transform:rotate(-8deg)}75%{transform:rotate(8deg)}}
+.ringw{position:absolute;border:4px solid #ff5c8a;border-radius:50%;animation:ringw 1.2s ease-out infinite}
+.dots i{display:inline-block;width:10px;height:10px;border-radius:50%;background:#8a9bb0;margin:0 3px;animation:blink 1s infinite}
+.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+@media(prefers-reduced-motion:reduce){.fade,.up,.ringw,.dots i{animation:none}}
 </style>
 </head>
 <body>
 <div id="app"><div class="band"><div class="wrap"><h1>インシデント対応机上演習</h1><p class="mut">読み込み中…</p></div></div></div>
 <div id="ov" class="ov hide"><div class="card"><h2 id="ovT"></h2><p id="ovB"></p><div class="row"><button id="ovNo">キャンセル</button><button id="ovYes" class="pri">実行する</button></div></div></div>
+<div id="pro" class="hide" role="dialog" aria-label="プロローグ">
+ <div id="pwrap"><div id="stage"><div id="scene"></div><div id="ptime"></div><div id="cap"></div></div></div>
+ <div id="pctl">
+  <button id="pPlay" class="pri">一時停止</button><button id="pPrev" aria-label="前の場面">前の場面</button><button id="pNext" aria-label="次の場面">次の場面</button>
+  <div id="pbar" role="progressbar" aria-label="再生位置"><i></i></div>
+  <label class="chk"><input type="checkbox" id="pSnd"> 効果音と読み上げ</label>
+  <button id="pClose">閉じる</button>
+ </div>
+</div>
 
 <script>
 {
@@ -136,6 +170,17 @@ const DEF={
   weights:{speed:25,rep:30,cost:20,staff:25},
   ranks:{S:80,A:70,B:60,C:45},   // ランクの下限スコア(シナリオの難しさに合わせて調整)
   timeout:{fx:{speed:-15,rep:-10,cost:0,staff:-5},text:'時間内に方針を決められず、対応が後手に回りました。意思決定者と判断基準を事前に決めておくことが重要です。'},
+  /* プロローグ(演習前の状況説明ドラマ)。id は場面の絵柄、dur は秒数、lines は [開始秒, 話者, 台詞]。
+     話者を空にするとナレーションになります。台詞と時刻は自由に書き換えられます */
+  prologue:[
+    {id:'dawn',dur:10,clock:'月曜日 07:58',lines:[[0.6,'','みなと精機株式会社。従業員約800名の精密部品メーカー。'],[5.4,'','いつもと変わらない、月曜の朝が始まろうとしていた。']]},
+    {id:'office',dur:13,clock:'08:37 経理部',lines:[[0.8,'経理部 社員','……あれ? 請求書のファイルが開かない。'],[4.6,'経理部 社員','拡張子が「.lockd」になってる……何これ?'],[8.8,'','フォルダの中のファイルが、次々と書き換わっていく。']]},
+    {id:'call',dur:12,clock:'08:40 情報システム部',lines:[[1.6,'情報システム部 担当','はい、ヘルプデスクです。'],[3.8,'経理部 社員','共有フォルダのファイルが全部おかしいんです! 隣の席の人も同じで……'],[8.6,'情報システム部 担当','……すぐに確認します。端末はそのままにしてください。']]},
+    {id:'edr',dur:12,clock:'08:41 監視コンソール',lines:[[0.8,'','EDRの管理画面には、警告が積み上がっていた。'],[6.2,'情報システム部 担当','1台じゃない……10台、20台……広がってる!']]},
+    {id:'chat',dur:12,clock:'08:44 社内チャット',lines:[[0.6,'','CSIRTのチャンネルに、緊急の招集がかかる。'],[9.2,'','そして、あなたたちの携帯が一斉に鳴った。']]},
+    {id:'mail',dur:11,clock:'08:46 お客様相談窓口',lines:[[0.8,'','同じ頃、問い合わせ窓口に一通のメールが届いていた。'],[5.8,'','件名は「御社のクラウドストレージについて」。まだ、誰も開いていない。']]},
+    {id:'end',dur:9,clock:'',lines:[[0.8,'','あなたたちは、みなと精機のCSIRTです。'],[4.4,'','最初の判断まで、あと5分。']]}
+  ],
   injects:[
     {inc:'R',time:'1日目 08:40',title:'異常の検知',minutes:5,
      body:'経理部から「共有フォルダのファイルが開けない。拡張子が .lockd に変わっている」とヘルプデスクに連絡。\nほぼ同時に、EDRが複数の端末で不審なプロセスによる大量ファイル書き換えを検知しました。',
@@ -332,6 +377,7 @@ function setupHTML(){
     <p class="mut" style="margin-top:12px">持ち時間を過ぎると回答は締め切られ、「時間切れ」として採点されます。回答を送った後、進行役が告げるキーワードを入力すると次のインジェクトが公開されます。回答時間の合計 ${tot}分。</p>
    </div>
    <div>
+    <div style="background:var(--bg);border-radius:12px;padding:14px 16px;margin-bottom:18px;border-left:4px solid var(--pink)"><h3 style="margin:0 0 4px">プロローグ</h3><p class="sm mut" style="margin:0 0 10px">演習の前に、発生当日の朝をドラマ仕立てで紹介します(約${Math.round(PT)}秒)。</p><button id="pro-btn" style="width:100%">プロローグを再生する</button></div>
     <h2>演習の開始</h2>
     <label for="team" class="sm mut">チーム名</label>
     <input type="text" id="team" value="${esc(S.team)}" placeholder="例:CSIRT 第1班" style="margin-bottom:12px">
@@ -432,6 +478,7 @@ function render(){
   if(S.screen==='result'){bindResult();chartRO.disconnect();chartRO.observe($('#chart'));drawChart()}
 }
 function bindSetup(){
+  $('#pro-btn').onclick=proOpen;
   $('#team').oninput=e=>{S.team=e.target.value;save()};
   $('#go').onclick=()=>{S.screen='run';S.idx=0;S.ans=[];begin();save();render()};
 }
@@ -452,6 +499,157 @@ function bindResult(){
   };
 }
 
+/* ===== プロローグ:場面の絵柄 ===== */
+const PRO=SC.prologue||[];
+const sil=(x,y,s,c)=>`<g transform="translate(${x} ${y}) scale(${s})" fill="${c}"><circle cx="0" cy="-150" r="58"/><path d="M-120 60 C-120 -40 -70 -80 0 -80 C70 -80 120 -40 120 60Z"/></g>`;
+const SCN={
+  dawn(){
+    let win='';for(let r=0;r<4;r++)for(let c=0;c<9;c++){const lit=(r*7+c*3)%5<2;win+=`<rect x="${640+c*30}" y="${425+r*38}" width="18" height="22" fill="${lit?'#ffd27a':'#16304d'}"/>`}
+    return{html:`<div style="position:absolute;inset:0;background:linear-gradient(#0a2540 0%,#2d4a7a 42%,#e98c8c 76%,#ffd6a0 100%)"></div>
+     <div id="sun" style="position:absolute;left:820px;width:170px;height:170px;border-radius:50%;background:radial-gradient(#fff6d8,#ffd27a 60%,rgba(255,210,122,0) 72%)"></div>
+     <svg viewBox="0 0 1280 720" width="1280" height="720" style="position:absolute;inset:0">
+      <path d="M0 520 Q220 460 440 500 T880 490 T1280 505 V720 H0Z" fill="#5b6f9a" opacity=".55"/>
+      <path d="M0 560 Q300 530 640 552 T1280 548 V720 H0Z" fill="#283f63" opacity=".8"/>
+      <g id="smoke" fill="#dfe6f0" opacity=".35"><circle cx="467" cy="310" r="22"/><circle cx="490" cy="282" r="28"/><circle cx="520" cy="250" r="34"/></g>
+      <g fill="#0d2238">
+       <path d="M110 600 V470 l60-42 v42 l60-42 v42 l60-42 v42 l60-42 v42 l60-42 v42 V600Z"/>
+       <rect x="450" y="320" width="34" height="280"/><rect x="505" y="372" width="28" height="228"/>
+       <rect x="620" y="398" width="300" height="202"/><rect x="600" y="388" width="340" height="16"/>
+       <path d="M960 600 V505 Q1080 450 1200 505 V600Z"/>
+      </g>
+      <rect x="690" y="360" width="160" height="30" rx="4" fill="#0d2238"/><text x="770" y="382" text-anchor="middle" font-size="18" font-weight="700" fill="#ffd27a">みなと精機</text>
+      ${win}
+      <rect y="600" width="1280" height="120" fill="#081a2c"/>
+      <path d="M0 640 H1280" stroke="#1c3557" stroke-width="3" stroke-dasharray="40 30"/>
+     </svg>
+     <div id="ttl" style="position:absolute;left:0;right:0;top:96px;text-align:center;color:#fff;opacity:0;transition:opacity 1.2s">
+      <div style="font-size:24px;letter-spacing:.1em;color:#ffe9c7">インシデント対応机上演習</div>
+      <div style="font-size:64px;font-weight:700;text-shadow:0 4px 20px rgba(10,37,64,.6)">月曜日の朝</div></div>`,
+     update(t){$('#sun').style.top=(560-t*16)+'px';$('#smoke').setAttribute('transform',`translate(${t*9} ${-t*1.5})`);$('#ttl').style.opacity=t>0.8&&t<9?1:0}};
+  },
+  office(){
+    const f=[['請求書_2026-12.xlsx','#1f9d55'],['見積書_A社向け.docx','#2b6cb0'],['支払予定一覧.xlsx','#1f9d55'],['経費精算_11月.xlsx','#1f9d55'],['取引先台帳.xlsx','#1f9d55'],['月次決算報告.pptx','#dd6b20'],['予算案_2027年度.xlsx','#1f9d55']];
+    return{html:`<div style="position:absolute;inset:0;background:linear-gradient(90deg,#1c3557,#24436b)"></div>
+     <div style="position:absolute;right:60px;top:110px;width:260px;height:340px;background:repeating-linear-gradient(#ffe2b8 0 14px,#c9a77a 14px 18px);opacity:.85;border:10px solid #142a45"></div>
+     <div style="position:absolute;right:20px;top:420px;width:420px;height:300px;background:radial-gradient(ellipse at top,rgba(255,226,184,.25),transparent 70%)"></div>
+     <div style="position:absolute;left:300px;top:80px;width:640px;height:420px;background:#0b1626;border-radius:14px;padding:18px;box-shadow:0 30px 60px rgba(0,0,0,.4)">
+      <div style="background:#eef3f8;height:100%;border-radius:4px;overflow:hidden;color:#1a2433">
+       <div style="background:#d7e1ec;padding:8px 14px;font-size:16px">共有フォルダ ＞ 経理部 ＞ 2026年度</div>
+       ${f.map((x,i)=>`<div id="f${i}" style="display:flex;align-items:center;gap:12px;padding:5px 14px;font-size:19px;border-bottom:1px solid #d7e1ec;transition:background .3s"><i style="width:20px;height:24px;border-radius:3px;background:${x[1]}"></i><span>${x[0]}</span><b style="margin-left:auto;font-size:15px;color:#c53030"></b></div>`).join('')}
+       <div id="note" style="display:none;align-items:center;gap:12px;padding:5px 14px;font-size:19px;background:#fff3c4"><i style="width:20px;height:24px;border-radius:3px;background:#555"></i><span>!!!_READ_ME_TO_RESTORE_!!!.txt</span></div>
+      </div></div>
+     <div style="position:absolute;left:560px;top:500px;width:120px;height:70px;background:#0b1626"></div>
+     <div style="position:absolute;left:0;right:0;top:560px;height:160px;background:linear-gradient(#6b5a48,#4a3d31)"></div>
+     <svg viewBox="0 0 1280 720" width="1280" height="720" style="position:absolute;inset:0">${sil(250,700,1.15,'#0a1726')}</svg>`,
+     files:f,
+     update(t){const n=Math.max(0,Math.min(f.length,Math.floor((t-2.2)/0.85)));f.forEach((x,i)=>{const el=$('#f'+i);if(!el)return;const on=i<n;el.style.background=on?'#ffe4ea':'';el.children[0].style.background=on?'#ff5c8a':x[1];el.children[1].textContent=x[0]+(on?'.lockd':'');el.children[2].textContent=on?'暗号化':''});$('#note').style.display=t>9.5?'flex':'none'},
+     sfx:f.map((x,i)=>[2.2+(i+1)*0.85,'tick'])};
+  },
+  call(){
+    return{html:`<div style="position:absolute;inset:0;background:#2a3f63;clip-path:polygon(0 0,58% 0,42% 100%,0 100%)"></div>
+     <div style="position:absolute;inset:0;background:#0f2a44;clip-path:polygon(58% 0,100% 0,100% 100%,42% 100%)"></div>
+     <svg viewBox="0 0 1280 720" width="1280" height="720" style="position:absolute;inset:0">
+      ${sil(300,640,1.3,'#0c1b2e')}<rect x="345" y="370" width="34" height="78" rx="8" fill="#ffd27a" transform="rotate(18 362 409)"/>
+      ${sil(960,640,1.3,'#061322')}<path d="M890 470 A75 75 0 0 1 1030 470" stroke="#8fd3ff" stroke-width="12" fill="none"/><rect x="872" y="462" width="30" height="46" rx="10" fill="#8fd3ff"/><path d="M887 505 Q900 560 950 560" stroke="#8fd3ff" stroke-width="6" fill="none"/>
+      <rect x="1050" y="520" width="190" height="120" rx="8" fill="#16304d"/><rect x="1062" y="532" width="166" height="92" fill="#8fd3ff" opacity=".35"/>
+     </svg>
+     <div id="rw" style="position:absolute;left:300px;top:340px;width:130px;height:130px"><div class="ringw" style="inset:0"></div><div class="ringw" style="inset:0;animation-delay:.6s"></div></div>
+     <div style="position:absolute;left:110px;top:120px;color:#ffe9c7;font-size:28px;font-weight:700">経理部</div>
+     <div style="position:absolute;right:110px;top:120px;color:#8fd3ff;font-size:28px;font-weight:700">ヘルプデスク</div>
+     <div id="tm" style="position:absolute;left:50%;top:120px;transform:translateX(-50%);background:#ff5c8a;color:#fff;font:700 22px/1 'Hanken Grotesk',sans-serif;padding:8px 16px;border-radius:99px"></div>`,
+     update(t){$('#rw').style.display=t<1.6?'block':'none';const s=Math.max(0,Math.floor(t-1.6));$('#tm').textContent=t<1.6?'着信中':'通話中 00:'+String(s).padStart(2,'0')},
+     sfx:[[0.1,'ring'],[0.9,'ring']]};
+  },
+  edr(){
+    const H=['PC-ACC-012','PC-ACC-007','FS-01','PC-ACC-015','PC-SLS-031','PC-ACC-003','FS-02','PC-HR-004','PC-ENG-118','PC-SLS-009','PC-ACC-021','PC-ENG-102'];
+    return{html:`<div style="position:absolute;inset:0;background:#0b1220;color:#dfe8f3">
+      <div style="display:flex;align-items:center;gap:16px;padding:22px 360px 22px 48px;background:#111b2e;font-size:22px"><b>EDR 管理コンソール</b><span style="color:#8a9bb0">アラート一覧</span><span id="crit" style="margin-left:auto;background:#ff5c8a;color:#fff;padding:4px 14px;border-radius:99px;font-weight:700">重大 0</span></div>
+      <div style="position:absolute;left:48px;top:120px;width:300px">
+       <div style="color:#8a9bb0;font-size:20px">ランサムウェアの疑い</div>
+       <div style="font:700 140px/1 'Hanken Grotesk',sans-serif;color:#ff5c8a"><span id="cnt">0</span><span style="font-size:40px">台</span></div>
+       <div style="color:#8a9bb0;font-size:20px;margin-bottom:24px">ファイルの大量書き換えを検知した端末</div>
+       <div id="spark" style="display:flex;align-items:flex-end;gap:6px;height:120px"></div></div>
+      <div id="rows" style="position:absolute;left:400px;right:48px;top:110px;font-size:19px"></div></div>`,
+     update(t){const n=Math.max(0,Math.min(H.length,Math.floor((t-0.5)*1.25)));const rows=$('#rows');
+       while(rows.children.length<n){const i=rows.children.length;const d=document.createElement('div');d.className='up';d.style.cssText='display:grid;grid-template-columns:110px 170px 1fr 70px;gap:12px;padding:9px 14px;margin-bottom:6px;background:#16223a;border-left:5px solid #ff5c8a;border-radius:4px';
+         d.innerHTML=`<span style="color:#8a9bb0">08:41:${String(3+i*4).padStart(2,'0')}</span><b>${H[i]}</b><span>不審なプロセスによるファイルの大量書き換え</span><span style="color:#ff5c8a;font-weight:700">重大</span>`;rows.prepend(d)}
+       while(rows.children.length>n)rows.firstChild.remove();
+       $('#cnt').textContent=Math.min(41,Math.round(n*3.4));$('#crit').textContent='重大 '+n;
+       $('#spark').innerHTML=Array.from({length:12},(_,i)=>`<i style="flex:1;background:${i<n?'#ff5c8a':'#16223a'};height:${10+(i<n?i*i*0.7:0)}%"></i>`).join('')},
+     sfx:H.map((x,i)=>[0.5+(i+1)/1.25,'beep'])};
+  },
+  chat(){
+    const M=[[1.2,'情','情報システム部 担当','#2b6cb0','【緊急】ランサムウェアの疑い。経理部を中心に、複数の端末でファイルの暗号化を検知しています。'],[3.8,'情','情報システム部 担当','#2b6cb0','被害は拡大中。ファイルサーバーも影響を受けている可能性があります。'],[6.2,'リ','CSIRT リーダー','#ff5c8a','CSIRTメンバーは至急、第2会議室に集合してください。'],[8.2,'総','総務部長','#805ad5','経営陣にはどこまで伝えればいい?']];
+    return{html:`<div style="position:absolute;inset:0;background:#0b1626;display:grid;grid-template-columns:260px 1fr;color:#1a2433">
+      <div style="background:#16304d;color:#c6d6e8;padding:30px 20px;font-size:20px;line-height:2.1"><b style="color:#fff;font-size:22px">みなと精機</b><br># 全社連絡<br># 情報システム部<br><span style="background:#ff5c8a;color:#fff;padding:2px 10px;border-radius:6px"># csirt-緊急</span><br># 経理部</div>
+      <div style="background:#f4f7fb;display:flex;flex-direction:column"><div style="padding:22px 360px 22px 32px;border-bottom:1px solid #d7e1ec;font-size:24px;font-weight:700"># csirt-緊急</div><div id="msgs" style="padding:20px 32px;display:flex;flex-direction:column;gap:16px;font-size:21px"></div></div></div>
+      <div id="phone" style="position:absolute;right:70px;bottom:120px;width:170px;height:300px;border-radius:26px;background:#0b1626;border:6px solid #2a3f63;display:none;padding:40px 12px;color:#fff;text-align:center"><div style="background:#ff5c8a;border-radius:12px;padding:10px;font-size:17px;font-weight:700">CSIRT<br>緊急招集</div><div style="margin-top:20px;font-size:15px;color:#8fd3ff">着信 3件</div></div>`,
+     update(t){const box=$('#msgs');let html='';for(const[at,ic,who,col,txt]of M){if(t>=at)html+=`<div class="up" style="display:grid;grid-template-columns:52px 1fr;gap:14px"><b style="width:52px;height:52px;border-radius:10px;background:${col};color:#fff;display:grid;place-items:center;font-size:22px">${ic}</b><div><b>${who}</b> <span style="color:#8a9bb0;font-size:16px">08:4${4+M.indexOf(M.find(m=>m[0]===at))>>0}</span><br>${txt}</div></div>`;else if(t>=at-1.1){html+=`<div class="dots" style="padding-left:66px"><i></i><i></i><i></i></div>`;break}else break}
+       if(box.dataset.h!==html){box.innerHTML=html;box.dataset.h=html}
+       const ph=$('#phone');ph.style.display=t>=9.2?'block':'none';ph.style.animation=t>=9.2&&t<11?'shake .25s infinite':'none'},
+     sfx:[...M.map(m=>[m[0],'chime']),[9.2,'buzz'],[9.9,'buzz']]};
+  },
+  mail(){
+    const L=[['総務部','年末の大掃除について','08:12'],['営業部','来週の展示会の準備','08:20'],['経理部','11月分 経費精算の締め切り','08:31'],['人事部','健康診断の日程のお知らせ','08:33']];
+    const row=(f,s,t,n)=>`<div style="display:grid;grid-template-columns:24px 380px 1fr 80px;gap:12px;padding:16px 24px;border-bottom:1px solid #d7e1ec;${n?'background:#fff7d6;font-weight:700':'color:#4a5568'}"><i style="width:12px;height:12px;border-radius:50%;margin-top:7px;background:${n?'#e0a800':'transparent'}"></i><span>${f}</span><span>${s}</span><span>${t}</span></div>`;
+    return{html:`<div style="position:absolute;inset:0;background:#e9eef4;color:#1a2433;font-size:21px">
+      <div style="padding:22px 360px 22px 48px;background:#fff;border-bottom:1px solid #d7e1ec;font-size:24px;font-weight:700">受信トレイ — お客様相談窓口 <span id="unread" style="font-size:18px;color:#8a9bb0;font-weight:400"></span></div>
+      <div style="display:grid;grid-template-columns:1fr 360px;height:calc(100% - 74px)"><div style="background:#fff"><div id="nw"></div>${L.map(r=>row(...r,0)).join('')}</div>
+      <div style="display:grid;place-items:center;color:#8a9bb0;border-left:1px solid #d7e1ec">メールが選択されていません</div></div></div>`,
+     update(t){const nw=$('#nw');if(t>=1.4&&!nw.innerHTML){nw.innerHTML=`<div class="up">${row('security-research@example.net','御社のクラウドストレージについて','08:46',1)}</div>`}if(t<1.4&&nw.innerHTML)nw.innerHTML='';$('#unread').textContent=t>=1.4?'未読 1件':''},
+     sfx:[[1.4,'chime']]};
+  },
+  end(){
+    return{html:`<div style="position:absolute;inset:0;background:radial-gradient(ellipse at center,#123a63,#06182b 70%);color:#fff;text-align:center">
+      <div style="position:absolute;left:0;right:0;top:150px" class="fade"><div style="font-size:26px;color:#8fd3ff">インジェクト1 · 1日目 08:40</div><div style="font-size:60px;font-weight:700;margin-top:6px">異常の検知</div>
+      <div style="font:300 120px/1.1 'Hanken Grotesk',sans-serif;margin-top:20px;color:#ff5c8a">05:00</div></div></div>`,
+     sfx:[[0.3,'low']]};
+  }
+};
+
+/* ===== プロローグ:効果音と読み上げ ===== */
+let AC=null;
+function tone(f,d,type='sine',v=.15,at=0){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain(),t0=AC.currentTime+at;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t0);g.gain.exponentialRampToValueAtTime(.001,t0+d);o.connect(g).connect(AC.destination);o.start(t0);o.stop(t0+d+.05)}
+const SFX={ring:()=>{for(let i=0;i<8;i++){tone(1300,.05,'square',.05,i*.05);tone(1500,.05,'square',.04,i*.05+.025)}},tick:()=>tone(240,.08,'triangle',.12),beep:()=>tone(880,.12,'square',.05),chime:()=>{tone(784,.25,'sine',.12);tone(1175,.4,'sine',.1,.12)},buzz:()=>tone(110,.35,'sawtooth',.08),low:()=>{tone(110,1.6,'sine',.2);tone(165,1.6,'sine',.08)}};
+const canTTS='speechSynthesis' in window;
+function say(who,txt){if(!canTTS||!P.snd||!txt)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);u.lang='ja-JP';u.rate=1.1;u.pitch=who?(who.includes('部長')?.8:who.includes('リーダー')?.95:who.includes('経理')?1.25:1.05):1;const v=speechSynthesis.getVoices().find(v=>/^ja/i.test(v.lang));if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){}}
+
+/* ===== プロローグ:再生エンジン ===== */
+const P={open:false,i:0,t:0,play:false,last:0,li:-1,fi:0,sc:null,snd:false};
+const PT=PRO.reduce((a,s)=>a+s.dur,0);
+const pStart=i=>PRO.slice(0,i).reduce((a,s)=>a+s.dur,0);
+function pGo(i){
+  P.i=Math.max(0,Math.min(PRO.length-1,i));P.t=0;P.li=-1;P.fi=0;
+  const s=PRO[P.i],r=(SCN[s.id]||SCN.end)(s);P.sc=r;$('#scene').innerHTML=r.html;$('#ptime').textContent=s.clock||'';
+  $('#cap').innerHTML='';if(canTTS)try{speechSynthesis.cancel()}catch(e){}
+  pTick(0);
+}
+function pTick(dt){
+  const s=PRO[P.i];P.t+=dt;
+  if(P.t>=s.dur){if(P.i<PRO.length-1){pGo(P.i+1);return}P.t=s.dur;pPlay(false)}
+  P.sc.update&&P.sc.update(P.t);
+  const sf=P.sc.sfx||[];while(P.fi<sf.length&&sf[P.fi][0]<=P.t){if(P.snd&&dt>0)(SFX[sf[P.fi][1]]||(()=>{}))();P.fi++}
+  let li=-1;s.lines.forEach((l,k)=>{if(l[0]<=P.t)li=k});
+  if(li!==P.li){P.li=li;const l=s.lines[li];$('#cap').innerHTML=l&&l[2]?`${l[1]?`<b>${esc(l[1])}</b>`:''}${esc(l[2])}`:'';$('#cap').className=l&&!l[1]?'n':'';if(l&&dt>0)say(l[1],l[2])}
+  $('#pbar i').style.width=((pStart(P.i)+P.t)/PT*100)+'%';
+}
+function pLoop(ts){if(!P.open)return;const dt=P.play?Math.min(.1,(ts-P.last)/1000):0;P.last=ts;if(P.play)pTick(dt);requestAnimationFrame(pLoop)}
+function pPlay(on){P.play=on;$('#pPlay').textContent=on?'一時停止':(P.i===PRO.length-1&&P.t>=PRO[P.i].dur?'最初から再生':'再生');if(!on&&canTTS)try{speechSynthesis.cancel()}catch(e){}}
+function pFit(){const w=$('#pwrap');const s=Math.min(w.clientWidth/1280,w.clientHeight/720);$('#stage').style.transform=`translate(-50%,-50%) scale(${s})`}
+const proRO=new ResizeObserver(pFit);
+function proOpen(){
+  if(!PRO.length)return;P.open=true;$('#pro').classList.remove('hide');proRO.observe($('#pwrap'));pFit();pGo(0);P.last=performance.now();pPlay(true);requestAnimationFrame(pLoop);$('#pPlay').focus();
+}
+function proClose(){P.open=false;pPlay(false);$('#pro').classList.add('hide');proRO.disconnect();if(location.hash==='#prologue')history.replaceState(null,'',location.pathname+location.search)}
+$('#pPlay').onclick=()=>{if(!P.play&&P.i===PRO.length-1&&P.t>=PRO[P.i].dur)pGo(0);pPlay(!P.play)};
+$('#pPrev').onclick=()=>pGo(P.t>1.5?P.i:P.i-1);
+$('#pNext').onclick=()=>{if(P.i<PRO.length-1)pGo(P.i+1)};
+$('#pClose').onclick=proClose;
+$('#pSnd').onchange=e=>{P.snd=e.target.checked;if(P.snd&&!AC)try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(err){}if(AC&&AC.state==='suspended')AC.resume();if(!P.snd&&canTTS)try{speechSynthesis.cancel()}catch(err){}};
+$('#pbar').onclick=e=>{const r=e.currentTarget.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*PT;let i=0;while(i<PRO.length-1&&pStart(i+1)<=x)i++;pGo(i);pTick(0);P.t=Math.max(0,x-pStart(i));P.li=-1;P.fi=(P.sc.sfx||[]).filter(f=>f[0]<=P.t).length;pTick(0)};
+document.addEventListener('keydown',e=>{if(!P.open)return;if(e.key==='Escape')proClose();else if(e.key==='ArrowRight')$('#pNext').click();else if(e.key==='ArrowLeft')$('#pPrev').click();else if(e.key===' '&&e.target.tagName!=='BUTTON'&&e.target.tagName!=='INPUT'){e.preventDefault();$('#pPlay').click()}});
+window.addEventListener('hashchange',()=>{if(location.hash==='#prologue'&&!P.open)proOpen()});
+
 /* ===== ティック:持ち時間が切れたら回答を締め切る ===== */
 setInterval(()=>{
   if(S.screen!=='run'||S.ans[S.idx])return;
@@ -468,6 +666,7 @@ function start(d){
   if(!S||!S.screen||(S.screen==='run'&&!SC.injects[S.idx]))S=fresh();
   window.claude?.hot?.snapshot?.(()=>S);
   render();
+  if(location.hash==='#prologue')proOpen();
 }
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
